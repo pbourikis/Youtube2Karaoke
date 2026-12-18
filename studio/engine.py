@@ -213,6 +213,9 @@ def create(
                 "s16",
                 staging / SPEECH,
             )
+        tags = None
+        if reference.online and not opts.title.strip() and isinstance(source, Path) and not demo:
+            tags = media.song_tags(media_file)
         words, stats = synchronize(
             reference,
             title,
@@ -223,6 +226,7 @@ def create(
             opts,
             lambda ratio, msg: progress(65 + ratio * 7, msg),
             trimmed_start=trim.get("leading", 0),
+            song_tags=tags,
         )
         review_gaps(words, speech, opts, stats)
         os.replace(track, staging / TRACK)

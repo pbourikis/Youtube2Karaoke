@@ -2,7 +2,7 @@
 
 Turn a recording into a karaoke MP4. Kyma lowers the lead vocal, highlights each word as it is sung and shows the next line underneath. It recognizes **Greek, Spanish and English** on your computer. You can paste your own lyrics, look them up or fix individual words by ear.
 
-**[Download Kyma.exe for Windows x64](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.0.0/Windows/Kyma.exe)** · [All releases and checksums](https://github.com/pbourikis/Youtube2Karaoke/releases/latest) · [Watch the 24-second demo](https://github.com/pbourikis/Youtube2Karaoke/raw/main/web/sample.mp4) · [Run from source](#run-from-source)
+**[Download Kyma.exe for Windows x64](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.0.1/Windows/Kyma.exe)** · [All releases and checksums](https://github.com/pbourikis/Youtube2Karaoke/releases/latest) · [Watch the 24-second demo](https://github.com/pbourikis/Youtube2Karaoke/raw/main/web/sample.mp4) · [Run from source](#run-from-source)
 
 ## Start on Windows
 
@@ -13,7 +13,7 @@ Turn a recording into a karaoke MP4. Kyma lowers the lead vocal, highlights each
 
 The first real song downloads the models you need. The default combination is about **553 MB**. Allow several GB of free space for tools, models, temporary audio and videos. Later runs reuse the downloads. You can process local files offline once the required models are ready.
 
-> **Download safety** · The Windows executable is unsigned. Windows may show an unknown publisher warning. Use the download link at the top of the [release page](https://github.com/pbourikis/Youtube2Karaoke/releases/latest). You can compare the output of `Get-FileHash .\Kyma.exe -Algorithm SHA256` in PowerShell with [SHA256SUMS.txt](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.0.0/Windows/SHA256SUMS.txt). If they differ, discard the download.
+> **Download safety** · The Windows executable is unsigned. Windows may show an unknown publisher warning. Use the download link at the top of the [release page](https://github.com/pbourikis/Youtube2Karaoke/releases/latest). You can compare the output of `Get-FileHash .\Kyma.exe -Algorithm SHA256` in PowerShell with [SHA256SUMS.txt](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.0.1/Windows/SHA256SUMS.txt). If they differ, discard the download.
 
 ![Kyma studio with a song link, language, lyric and vocal controls, trim settings and a word highlighted in the video preview](docs/studio.png)
 
@@ -51,7 +51,9 @@ Kyma checks the original stereo mix before removing vocals. It preserves pauses 
 **For rapid vocals or a strong accent**, choose the language explicitly, paste the full text in performance order and try **Large v3 Turbo**. Include each repeated chorus. A larger model can help, but unusual names, layered vocals and ad-libs still need a listen.
 
 - **Paste or import.** In **Add or search → Text**, paste the full text with one lyric line per row or choose **Open TXT or LRC**. Use UTF-8. Plain text works without timestamps. Kyma matches the words it heard, checks missing words against the vocal track and marks uncertain timing estimates.
-- **Look up lyrics.** Under **Search online**, enter the title and artist. Choose the version closest in duration or enable **Automatically search by song title**. Kyma uses [LRCLIB](https://lrclib.net/). When no close automatic match is available, it keeps the transcript if one exists.
+- **Look up lyrics.** In **Add or search → Search online**, enter the title and artist. Pick the closest recording from [LRCLIB](https://lrclib.net/). If a title in Greek has no results, try the exact spelling used in the official release, including any Latin lettering.
+- **Let Kyma search.** Tick **Automatically search by song title** and pick **Enable**. For local files, leave **More settings → Video title** blank to use the title and artist stored in the file. Kyma checks the full artist credit first and can try the lead artist for a collaboration. It uses the filename if the tags are missing. Enter a video title to override the lookup.
+- **Check different versions.** A music video can have a longer intro than the album recording. Kyma compares the words and timestamps to find a consistent time shift. Check the artist, title and shift in the results. If there is no close match, Kyma keeps the transcript when available.
 - **Fix a passage.** In **Edit lyrics → Add or search**, paste the corrected section with a few correct words on each side and tick **Replace this passage only**.
 - **Fill a missing section.** If you see **Check gaps**, pick a time range and press **Listen**. Paste only the missing words and select **Preview timing**. Kyma fits them inside that gap and keeps the surrounding words in place. Leave instrumental breaks empty.
 - **Check the timing.** Play the guide and follow the highlighted row. Use **▶** to hear one word, **Next estimate** to jump to uncertain timings and **↵** to end a line. Adjust a word's start and end in seconds. If all lyrics appear early, increase **Offset (s)**. For example, `0.25` delays them by a quarter second.
@@ -89,7 +91,9 @@ A FLAC preserves the processed signal without further lossy compression. It cann
 
 ## Privacy and permitted use
 
-Audio processing, transcription, alignment and video rendering run on your computer. The browser connects to a local server on `127.0.0.1`. Kyma downloads its tools and models from PyPI, GitHub and Hugging Face as needed. Spotify lookups send the track ID to Spotify. YouTube requests send the selected link or search terms to YouTube. Optional LRCLIB searches send the title and, when provided, artist. If a local file has a sensitive name, set a different video title before enabling automatic lookup.
+Audio processing, transcription, alignment and video rendering run on your computer. The browser connects to a local server on `127.0.0.1`. Kyma downloads its tools and models from PyPI, GitHub and Hugging Face as needed. Spotify lookups send the track ID to Spotify. YouTube requests send the selected link or search terms to YouTube.
+
+Lyrics searches are optional. LRCLIB receives the song title and, when available, artist. For a new local file, automatic search can read these two tags or use the filename without its extension. Set a video title before enabling automatic search if the file has a sensitive name or tags. Your audio, transcript and other file tags stay local.
 
 Use music **and lyrics** you own or have permission to download, adapt and use in video. For Creative Commons material, check that the license allows your intended use and follow its attribution and sharing conditions. A paid streaming subscription alone does not grant recording or video synchronization rights. Follow the [Spotify terms](https://www.spotify.com/legal/end-user-agreement/), [Spotify developer policy](https://developer.spotify.com/policy) and [YouTube terms](https://www.youtube.com/t/terms). You are responsible for your inputs and how you use or share the results. The project authors do not grant rights to third-party material or accept responsibility for misuse.
 

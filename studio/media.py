@@ -17,6 +17,10 @@ import numpy as np
 from .common import Progress, UserError, clean_text, threads
 
 RATE = 44100
+LOCAL_FORMATS = (
+    "aac,ac3,aiff,alac,amr,ape,asf,avi,caf,dts,eac3,flac,flv,matroska,webm,"
+    "mov,mp4,m4a,3gp,3g2,mj2,mp3,mpeg,mpegts,ogg,opus,wav,wv"
+)
 YOUTUBE_HOSTS = {
     "youtube.com",
     "www.youtube.com",
@@ -146,16 +150,33 @@ def audio_input(path: Path) -> list[str]:
         "-protocol_whitelist",
         "file",
         "-format_whitelist",
-        (
-            "aac,ac3,aiff,alac,amr,ape,asf,avi,caf,dts,eac3,flac,flv,matroska,webm,"
-            "mov,mp4,m4a,3gp,3g2,mj2,mp3,mpeg,mpegts,ogg,opus,wav,wv"
-        ),
+        LOCAL_FORMATS,
         "-i",
         str(path.resolve()),
         "-map",
         "0:a:0",
         "-vn",
     ]
+
+
+def song_tags(path: Path) -> tuple[str, str] | None:
+    """Read just the song title and artist for an opted-in local file lookup."""
+    import av
+
+    try:
+        options = {"format_whitelist": LOCAL_FORMATS, "protocol_whitelist": "file"}
+        with path.open("rb") as raw, av.open(raw, mode="r", options=options) as container:
+            tags = {
+                k.lower(): v
+                for k, v in container.metadata.items()
+                if k.lower() in ("artist", "title") and len(v) <= 200
+            }
+    except (av.FFmpegError, OSError, EOFError, ValueError, RuntimeError):
+        return None
+    title, artist = (clean_text(tags.get(k, "")) for k in ("title", "artist"))
+    if not title or not artist or len(artist) > 160:
+        return None
+    return title, artist
 
 
 def decode(source: Path, raw: Path) -> np.memmap:

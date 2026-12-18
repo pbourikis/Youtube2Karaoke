@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import math
 import re
+import statistics
 
 import requests
 import yaml
 from rapidfuzz import fuzz
 
+from .alignment import match
 from .common import UserError, clean_text
 from .lyrics import Word
 from .reference import MAX_TEXT, key, parse, plain, stamp
@@ -134,19 +136,64 @@ def search(query: str, artist: str = "") -> list[dict]:
     return candidates
 
 
-def auto_search(title: str, duration: float, heard: list[Word]) -> dict | None:
+def _same_recording(item: dict, heard: list[Word], duration: float) -> bool:
+    """Allow an edit with a different intro or outro only if many lyric times agree."""
+    if len(heard) < 8 or item["quality"] == "plain":
+        return False
+    cues = parse(item["reference"])
+    if len(cues) * len(heard) > 20_000_000:
+        return False
+    pairs = match(cues, heard).pairs
+    if len(pairs) < max(8, min(len(cues), len(heard)) * 0.35):
+        return False
+    offsets = [
+        (cues[i].start, heard[j].start - cues[i].start, key(cues[i].text))
+        for i, j in pairs.items()
+        if cues[i].start is not None
+    ]
+    if len(offsets) < 6:
+        return False
+    shift = statistics.median(delta for _, delta, _ in offsets)
+    inliers = [(t, w) for t, delta, w in offsets if abs(delta - shift) <= 0.9]
+    return (
+        len(inliers) >= max(6, len(offsets) * 0.70)
+        and len({w for _, w in inliers}) >= 4
+        and inliers[-1][0] - inliers[0][0] >= max(15, duration * 0.30)
+    )
+
+
+def auto_search(title: str, duration: float, heard: list[Word], artist: str = "") -> dict | None:
     """Replace a transcript automatically only when the musical version is plausible."""
     query = NOISE.sub(" ", title).strip(" .-–—|")
     if len(key(query)) < 2:
         return None
-    candidates = search(query)
-    if not candidates and re.search(r"\s[-–—|]\s", query):
-        artist, name = re.split(r"\s[-–—|]\s", query, maxsplit=1)
-        candidates = search(name, artist)
+    candidates = [] if artist else search(query)
+    if not artist and not candidates:
+        # Spotify and many YouTube titles use "Artist - Song". Reuse the same
+        # collaboration handling as a local recording with separate tags.
+        parts = re.split(r"\s[-–—|]\s", query, maxsplit=1)
+        if len(parts) == 2 and 0 < len(parts[0]) <= 160 and len(key(parts[1])) >= 2:
+            artist, query = parts
+    if artist:
+        # A recording can credit several performers while the lyrics catalogue
+        # lists only the first artist. Always try the complete credit first.
+        candidates = search(query, artist)
+        lead = re.split(
+            r"[/;,]|\s+(?:&|feat\.?|ft\.?|featuring)\s+", artist, maxsplit=1, flags=re.IGNORECASE
+        )[0].strip()
+        if not candidates and lead and lead != artist:
+            candidates = search(query, lead)
+        if not candidates:
+            candidates = search(query)
     original = " ".join(key(w.text) for w in heard)
     best = None
     best_score = -1.0
     for item in candidates:
+        if (
+            artist
+            and max(fuzz.ratio(key(credit), key(item["artist"])) for credit in (artist, lead)) < 75
+        ):
+            continue
         labels = (
             item["title"],
             item["artist"] + " " + item["title"],
@@ -161,6 +208,12 @@ def auto_search(title: str, duration: float, heard: list[Word]) -> dict | None:
             (similarity >= 0.75 and error <= 10 and overlap >= 0.30)
             or (similarity >= 0.90 and error <= 3 and not heard and item["quality"] != "plain")
             or (overlap >= 0.67 and similarity >= 0.50)
+            or (
+                similarity >= 0.85
+                and overlap >= 0.40
+                and error <= 45
+                and _same_recording(item, heard, duration)
+            )
         ):
             continue
         bonus = {"plain": 0.0, "line": 0.04, "word": 0.08}[item["quality"]]

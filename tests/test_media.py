@@ -13,9 +13,11 @@ import av
 import numpy as np
 
 from studio import media
-from studio.common import Options, UserError, project_folder, safe_stem
+from studio.common import ASSETS, Options, UserError, project_folder, safe_stem
 from studio.engine import TRACK, create, revise
+from studio.lyrics import Word
 from studio.separate import CORE, LENGTH, reconstruct, separate, spectrum
+from studio.syncjob import Reference, realign
 from studio.visual import ass_time, literal
 
 
@@ -24,6 +26,103 @@ def quiet(_percent, _msg):
 
 
 class AudioTests(unittest.TestCase):
+    def test_opt_in_lookup_uses_only_song_tags_and_respects_title_override(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            file = root / ".audio-no-extension"
+            media.convert(
+                "-i",
+                ASSETS / "demo.flac",
+                "-t",
+                2,
+                "-metadata",
+                "title=Η θάλασσα",
+                "-metadata",
+                "artist=Kyma/Sol",
+                "-metadata",
+                "comment=never send",
+                "-f",
+                "flac",
+                file,
+            )
+            heard = [Word("ένα", 0.5, 1), Word("κύμα", 1, 1.5)]
+            item = {
+                "id": 7,
+                "title": "Η θάλασσα",
+                "artist": "Kyma",
+                "duration": 2,
+                "quality": "plain",
+                "text": "Ένα κύμα",
+                "reference": "Ένα κύμα",
+            }
+            options = Options(vocals=100, height=720)
+            online = Reference(online=True)
+            with (
+                patch("studio.recognize.transcribe", return_value=(heard, "el", 0.9)),
+                patch("studio.catalog.search") as search,
+                patch("studio.media.song_tags", wraps=media.song_tags) as tags,
+                patch("studio.media.encode"),
+            ):
+                create(file, root, options, quiet, local_title="private")
+                tags.assert_not_called()
+                search.assert_not_called()
+                search.return_value = []
+                create(
+                    file,
+                    root,
+                    Options(title="Override", vocals=100),
+                    quiet,
+                    local_title="private",
+                    reference=online,
+                )
+                tags.assert_not_called()
+                search.assert_called_once_with("Override")
+                search.reset_mock()
+                search.side_effect = [[], [item], [item]]
+                output = create(
+                    file,
+                    root,
+                    options,
+                    quiet,
+                    local_title="private",
+                    reference=online,
+                )
+                tags.assert_called_once_with(file)
+                self.assertEqual(output.project["title"], "private")
+                self.assertEqual(output.project["alignment"]["lrclib_id"], 7)
+                self.assertEqual(output.project["alignment"]["catalog_artist"], "Kyma")
+                self.assertNotIn("never send", json.dumps(output.project))
+                draft = realign(output.folder, online, quiet)
+                self.assertEqual(draft["alignment"]["matches"], 2)
+                self.assertEqual(
+                    [c.args for c in search.call_args_list],
+                    [
+                        ("Η θάλασσα", "Kyma/Sol"),
+                        ("Η θάλασσα", "Kyma"),
+                        ("Η θάλασσα", "Kyma"),
+                    ],
+                )
+
+    def test_missing_or_invalid_tags_fall_back_to_the_title(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / "upload"
+            path.write_bytes(b"invalid input")
+            self.assertIsNone(media.song_tags(path))
+            media.convert(
+                "-i",
+                ASSETS / "demo.flac",
+                "-t",
+                0.5,
+                "-map_metadata",
+                -1,
+                "-metadata",
+                "title=By itself",
+                "-f",
+                "flac",
+                path,
+            )
+            self.assertIsNone(media.song_tags(path))
+
     def test_analysis_synthesis_recovers_stereo(self):
         time = np.arange(LENGTH) / media.RATE
         src = np.array([0.7 * np.sin(time * 2 * np.pi * f) for f in (196, 440)], dtype="f").T

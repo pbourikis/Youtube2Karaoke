@@ -232,6 +232,59 @@ class CatalogueTests(unittest.TestCase):
             auto_search("Kyma - Across the sea", 175, raw)["text"], "Sail away forever"
         )
 
+    @patch("studio.catalog.search")
+    def test_tagged_collaboration_uses_the_full_credit_before_the_lead(self, lookup):
+        words = speech("sail away forever")
+        result = {
+            "title": "Across the sea",
+            "artist": "Kyma",
+            "duration": 175,
+            "quality": "plain",
+            "text": "Sail away forever",
+        }
+        lookup.side_effect = [[], [result]]
+        self.assertIs(auto_search("Across the sea", 175, words, "Kyma/Sol"), result)
+        self.assertEqual(
+            [c.args for c in lookup.call_args_list],
+            [("Across the sea", "Kyma/Sol"), ("Across the sea", "Kyma")],
+        )
+        lookup.side_effect = [[{**result, "artist": "Someone else"}]]
+        self.assertIsNone(auto_search("Across the sea", 175, words, "Kyma/Sol"))
+        lookup.reset_mock()
+        lookup.side_effect = [[], [], [result]]
+        self.assertIs(auto_search("Kyma, Sol - Across the sea", 175, words), result)
+        self.assertEqual(
+            [c.args for c in lookup.call_args_list],
+            [
+                ("Kyma, Sol - Across the sea",),
+                ("Across the sea", "Kyma, Sol"),
+                ("Across the sea", "Kyma"),
+            ],
+        )
+
+    @patch("studio.catalog.search")
+    def test_extra_video_intro_needs_consistent_timestamps(self, lookup):
+        # Only one word survived in each line. An audio edit starts six seconds later.
+        labels = ["αέρας", "φως", "κύμα", "άνεμος", "γη", "φεγγάρι", "νερό", "ήλιος"]
+        heard = [Word(word, 6 + i * 5, 6.5 + i * 5) for i, word in enumerate(labels)]
+        lines = [f"[00:{i * 5:02d}]{word} ταξίδι" for i, word in enumerate(labels)]
+        base = {
+            "title": "Μια νύχτα",
+            "artist": "Kyma",
+            "duration": 40,
+            "quality": "line",
+            "text": " ".join(word + " ταξίδι" for word in labels),
+            "reference": "\n".join(lines),
+        }
+        lookup.return_value = [base]
+        self.assertIs(auto_search("Μια νύχτα", 54, heard, "Kyma"), base)
+        different = [Word(w.text, 6 + i * 6, 6.5 + i * 6) for i, w in enumerate(heard)]
+        self.assertIsNone(auto_search("Μια νύχτα", 54, different, "Kyma"))
+        self.assertIsNone(auto_search("Μια νύχτα", 54, [], "Kyma"))
+        self.assertIsNone(auto_search("Μια νύχτα", 54, heard[:4], "Kyma"))
+        lookup.return_value = [{**base, "quality": "plain"}]
+        self.assertIsNone(auto_search("Μια νύχτα", 54, heard, "Kyma"))
+
 
 if __name__ == "__main__":
     unittest.main()

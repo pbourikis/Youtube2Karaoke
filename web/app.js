@@ -736,6 +736,10 @@ function reportText(stats) {
   if (!stats) return "";
   const parts = [];
   if (stats.lrclib_id) parts.push("LRCLIB #" + stats.lrclib_id);
+  if (stats.catalog_title)
+    parts.push([stats.catalog_artist, stats.catalog_title].filter(Boolean).join(" – "));
+  if (stats.shift)
+    parts.push("Lyrics shifted " + (stats.shift > 0 ? "+" : "") + Number(stats.shift).toFixed(2) + "s");
   if (stats.total) parts.push("Match " + stats.matches + "/" + stats.total);
   if (stats.timed) parts.push("Timed " + stats.timed);
   if (stats.aligned) parts.push("Aligned to vocals " + stats.aligned);
@@ -853,9 +857,10 @@ function openReference(isEditor) {
   $("candidates").replaceChildren();
   $("refFile").value = "";
   const spotifySong = !isEditor && mode === "spotify" && track;
-  $("artist").value = spotifySong ? track.artist : "";
+  const previous = isEditor && editorStats.catalog_title ? editorStats : null;
+  $("artist").value = spotifySong ? track.artist : previous?.catalog_artist || "";
   const name = isEditor
-    ? $("editTitle").value
+    ? previous?.catalog_title || $("editTitle").value
     : $("title").value || (mode === "local" ? $("file").files[0]?.name.replace(/\.[^.]*$/, "") : "");
   $("query").value = spotifySong ? track.title : name || "";
   const version = !correcting && ref.catalog_id && selectionVersion;

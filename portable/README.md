@@ -1,6 +1,6 @@
 # Build the Windows portable release
 
-For normal use, [download Kyma.exe](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.0.0/Windows/Kyma.exe) and follow the [quick start](../README.md#start-on-windows). These instructions are for people building or auditing the launcher.
+For normal use, [download Kyma.exe](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.0.1/Windows/Kyma.exe) and follow the [quick start](../README.md#start-on-windows). These instructions are for people building or auditing the launcher.
 
 ## Build from a clean checkout
 
@@ -45,4 +45,4 @@ python3 -m pip download --only-binary=:all: --no-deps --implementation cp --plat
 python3 portable/lock.py dist/wheels
 ```
 
-The lock script verifies each wheel against the matching PyPI release and rejects withdrawn files. Review `git diff -- portable/wheels.lock`, check the package list and licenses, run the [unit tests](../README.md#run-from-source), rebuild and repeat the clean-folder smoke test. Publish the executable and its matching checksum together. For v1.0.0, both files are in the `Windows` folder of the release tag. The source branch omits the built files. Keep `KymaData` private.
+The lock script verifies each wheel against the matching PyPI release and rejects withdrawn files. Review `git diff -- portable/wheels.lock`, check the package list and licenses, run the [unit tests](../README.md#run-from-source), rebuild and repeat the clean-folder smoke test. Publish the executable and its matching checksum together. For v1.0.1, both files are in the `Windows` folder of the release tag. The source branch omits the built files. Keep `KymaData` private.

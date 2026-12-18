@@ -59,14 +59,17 @@ def synchronize(
     progress: Progress,
     *,
     trimmed_start: float = 0,
+    song_tags: tuple[str, str] | None = None,
 ) -> tuple[list[Word], dict]:
     """Progress here is a fraction from zero to one relative to the alignment stage."""
     stats = {}
+    found = None
     text, catalog_id = reference.text, reference.catalog_id
     if reference.online:
         progress(0.01, "Looking up lyrics on LRCLIB")
         try:
-            found = auto_search(title, duration, heard)
+            name, artist = song_tags or (title, "")
+            found = auto_search(name, duration, heard, artist)
         except UserError as error:
             if not heard:
                 raise
@@ -114,6 +117,9 @@ def synchronize(
     )
     if catalog_id is not None:
         stats["lrclib_id"] = catalog_id
+    if found:
+        stats["catalog_title"] = found["title"]
+        stats["catalog_artist"] = found["artist"]
     if warning:
         stats["notice"] = warning
     elif stats["matches"] < stats["total"] * 0.22 and not stats.get("timed"):
@@ -252,6 +258,12 @@ def realign(
     if gap is not None:
         words, stats = _fill_gap(gap, reference, heard, audio, duration, language, opts, progress)
     else:
+        tags = None
+        if reference.online:
+            saved = data.get("alignment", {})
+            name, artist = saved.get("catalog_title"), saved.get("catalog_artist")
+            if isinstance(name, str) and isinstance(artist, str) and name and artist:
+                tags = name, artist
         words, stats = synchronize(
             reference,
             data["title"],
@@ -261,6 +273,7 @@ def realign(
             language,
             opts,
             lambda ratio, msg: progress(start + (99 - start) * ratio, msg),
+            song_tags=tags,
         )
     review_gaps(words, audio, opts, stats)
     return {**result, "words": [asdict(word) for word in words], "alignment": stats}
