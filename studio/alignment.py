@@ -102,18 +102,18 @@ def _repeat_span(lines: list[tuple[str, ...]], first: int) -> int:
     return sum(map(len, lines[-size:]))
 
 
-def _repeat_count(block: list[Cue], heard: list[Word], limit: int) -> int:
+def _repeat_count(
+    before: list[Cue], block: list[Cue], after: list[Cue], heard: list[Word], limit: int
+) -> int:
     """Require new anchors for each copy, even when the page asks for more."""
     size = len(block)
-    needed = min(size, max(2, math.ceil(0.35 * size)))
+    needed = min(size, max(2, math.ceil(size / 3)))
     if len(heard) < needed * 2 or limit < 2:
         return 1
-    previous = len(match(block, heard).pairs)
+    previous = len(match(before + block + after, heard).pairs)
     for count in range(2, limit + 1):
-        if size * count * len(heard) > 20_000_000:
-            return count - 1
-        pairs = match(block * count, heard).pairs
-        hits = Counter(i // size for i in pairs)
+        pairs = match(before + block * count + after, heard).pairs
+        hits = Counter((i - len(before)) // size for i in pairs)
         if len(pairs) - previous < needed or any(hits[i] < needed for i in range(count)):
             return count - 1
         previous = len(pairs)
@@ -124,23 +124,31 @@ def _expand_repeats(cues: list[Cue], heard: list[Word], anchors: dict[int, int],
     # Keep the preview verbatim. Use the transcript between neighbouring lyrics
     # to tell a repeated chorus from an instrumental outro or a shorter release.
     lines = []
-    result, counts = [], []
+    result, counts, positions = [], [], []
     available = min(MAX_WORDS, int(duration * 30), 20_000_000 // max(len(heard), 1)) - len(cues)
     start = first = 0
     for end, cue in enumerate(cues, 1):
         if not cue.break_after:
             continue
+        positions.extend(range(len(result), len(result) + end - start))
         result.extend(cues[start:end])
         lines.append(tuple(key(c.text) for c in cues[start:end]))
         start = end
         if cue.repeat == 1:
             continue
         size = _repeat_span(lines, first)
+        # A stray word in the chorus can also match the end of the preceding
+        # verse. Re-evaluate the nearby words with every proposed repeat so
+        # one bad boundary cannot hide an entire performance.
+        a, b = max(0, end - size - 8), min(len(cues), end + 8)
+        lo = next((anchors[i] + 1 for i in range(a - 1, -1, -1) if i in anchors), 0)
+        hi = next((anchors[i] for i in range(b, len(cues)) if i in anchors), len(heard))
         block = cues[end - size : end]
-        lo = next((anchors[i] + 1 for i in range(end - size - 1, -1, -1) if i in anchors), 0)
-        hi = next((anchors[i] for i in range(end, len(cues)) if i in anchors), len(heard))
         limit = min(cue.repeat, 1 + available // size)
-        count = _repeat_count(block, heard[lo:hi], limit)
+        # Include copies already accepted in this window. Adjacent marks
+        # must not both claim the same extra performance.
+        before = result[positions[a] : -size]
+        count = _repeat_count(before, block, cues[end:b], heard[lo:hi], limit)
         counts.append([count, cue.repeat])
         result.extend(block * (count - 1))
         available -= size * (count - 1)

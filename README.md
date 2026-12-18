@@ -2,7 +2,7 @@
 
 Turn a recording into a karaoke MP4. Kyma lowers the lead vocal, highlights each word as it is sung and shows the next line underneath. It recognizes **Greek, Spanish and English** on your computer. You can paste your own lyrics, look them up or fix individual words by ear.
 
-**[Download Kyma.exe for Windows x64](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.1.0/Windows/Kyma.exe)** · [All releases and checksums](https://github.com/pbourikis/Youtube2Karaoke/releases/latest) · [Watch the 24-second demo](https://github.com/pbourikis/Youtube2Karaoke/raw/main/web/sample.mp4) · [Run from source](#run-from-source)
+**[Download Kyma.exe for Windows x64](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.1.1/Windows/Kyma.exe)** · [All releases and checksums](https://github.com/pbourikis/Youtube2Karaoke/releases/latest) · [Watch the 24-second demo](https://github.com/pbourikis/Youtube2Karaoke/raw/main/web/sample.mp4) · [Run from source](#run-from-source)
 
 ## Start on Windows
 
@@ -13,7 +13,7 @@ Turn a recording into a karaoke MP4. Kyma lowers the lead vocal, highlights each
 
 The first real song downloads the models you need. The default combination is about **553 MB**. Allow several GB of free space for tools, models, temporary audio and videos. Later runs reuse the downloads. You can process local files offline once the required models are ready.
 
-> **Download safety** · The Windows executable is unsigned. Windows may show an unknown publisher warning. Use the download link at the top of the [release page](https://github.com/pbourikis/Youtube2Karaoke/releases/latest). You can compare the output of `Get-FileHash .\Kyma.exe -Algorithm SHA256` in PowerShell with [SHA256SUMS.txt](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.1.0/Windows/SHA256SUMS.txt). If they differ, discard the download.
+> **Download safety** · The Windows executable is unsigned. Windows may show an unknown publisher warning. Use the download link at the top of the [release page](https://github.com/pbourikis/Youtube2Karaoke/releases/latest). You can compare the output of `Get-FileHash .\Kyma.exe -Algorithm SHA256` in PowerShell with [SHA256SUMS.txt](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.1.1/Windows/SHA256SUMS.txt). If they differ, discard the download.
 
 ![Kyma studio with a song link, language, lyric and vocal controls, trim settings and a word highlighted in the video preview](docs/studio.png)
 
@@ -66,7 +66,7 @@ Kyma checks the original stereo mix before removing vocals. It preserves pauses 
 
 Kyma reads public HTTPS pages with lyrics in the HTML, including supported layouts on letras.top, and direct TXT or LRC links. The page must be accessible without signing in or running JavaScript. If Kyma can’t find the lyrics, paste the text under **Text**. Check that you have permission to use the words.
 
-**Does the page say `(x2)` or `(χ4)`?** Leave the mark at the end of the line. When matching a complete plain-text song, Kyma checks for an earlier copy of the chorus. If it cannot identify a longer section, it checks the last line. It adds only repeats supported by the transcript. **Repeats matched 3 of 4** means three passes were found in the recording. To set an exact count yourself, remove the mark and paste the section as many times as it is sung.
+**Does the page say `(x2)` or `(χ4)`?** Leave the mark at the end of the line. When matching a complete plain-text song, Kyma checks for an earlier copy of the chorus. If it cannot identify a longer section, it checks the last line. Kyma checks the words before and after the section and adds only repeats supported by the transcript. **Repeats matched 3 of 4** means three passes were found in the recording. To set an exact count yourself, remove the mark and paste the section as many times as it is sung.
 
 ### Other ways to add and adjust lyrics
 

@@ -104,6 +104,30 @@ class AlignmentTests(unittest.TestCase):
         self.assertEqual(stats["repeats"], [[1, 3], [2, 2]])
         self.assertEqual([w.text for w in words], [w.text for w in raw])
 
+    def test_misplaced_neighbour_does_not_swallow_earlier_or_later_choruses(self):
+        for lyrics, transcript in (
+            ("sing the word\nnow we fly (x3)", "sing the now we fly now we fly word now we fly"),
+            (
+                "hold tight\nnow we fly (x3)\nword at last",
+                "hold tight now we fly word now we fly now we fly at last",
+            ),
+        ):
+            with self.subTest(lyrics=lyrics):
+                raw = speech(transcript)
+                words, stats = sync(lyrics, raw, 20)
+                self.assertEqual(stats["repeats"], [[3, 3]])
+                self.assertEqual(
+                    [w.start for w in words if w.text == "now"],
+                    [w.start for w in raw if w.text == "now"],
+                )
+
+    def test_adjacent_marks_cannot_claim_the_same_repeat(self):
+        for count in range(2, 7):
+            raw = speech("now we fly " * count)
+            words, stats = sync("now we fly (x3)\nnow we fly (x3)", raw, 22)
+            self.assertEqual(sum(n for n, _ in stats["repeats"]), count)
+            self.assertEqual([w.start for w in words], [w.start for w in raw])
+
     def test_force_callback_fills_missing_word(self):
         raw = speech("I hear music")
         result, info = sync("I hear the music", raw, 5, refine=lambda _c, _i: {2: (2.02, 2.38)})
