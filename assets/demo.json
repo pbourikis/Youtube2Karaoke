@@ -1,0 +1,149 @@
+{
+  "language": "multi",
+  "words": [
+    {
+      "text": "Πέφτει",
+      "start": 2.4,
+      "end": 3.0,
+      "break_after": false
+    },
+    {
+      "text": "η",
+      "start": 3.0,
+      "end": 3.45,
+      "break_after": false
+    },
+    {
+      "text": "νύχτα",
+      "start": 3.45,
+      "end": 4.662,
+      "break_after": true
+    },
+    {
+      "text": "ανάβουν",
+      "start": 4.8,
+      "end": 5.85,
+      "break_after": false
+    },
+    {
+      "text": "τα",
+      "start": 5.85,
+      "end": 6.15,
+      "break_after": false
+    },
+    {
+      "text": "φώτα",
+      "start": 6.15,
+      "end": 7.062,
+      "break_after": true
+    },
+    {
+      "text": "Πάρε",
+      "start": 7.2,
+      "end": 7.86,
+      "break_after": false
+    },
+    {
+      "text": "το",
+      "start": 7.86,
+      "end": 8.244,
+      "break_after": false
+    },
+    {
+      "text": "κύμα",
+      "start": 8.244,
+      "end": 9.462,
+      "break_after": true
+    },
+    {
+      "text": "και",
+      "start": 9.6,
+      "end": 9.888,
+      "break_after": false
+    },
+    {
+      "text": "φύγαμε",
+      "start": 9.888,
+      "end": 10.914,
+      "break_after": false
+    },
+    {
+      "text": "τώρα",
+      "start": 10.914,
+      "end": 11.862,
+      "break_after": true
+    },
+    {
+      "text": "Bajo",
+      "start": 12.0,
+      "end": 12.72,
+      "break_after": false
+    },
+    {
+      "text": "la",
+      "start": 12.72,
+      "end": 13.08,
+      "break_after": false
+    },
+    {
+      "text": "luna",
+      "start": 13.08,
+      "end": 14.262,
+      "break_after": true
+    },
+    {
+      "text": "baila",
+      "start": 14.4,
+      "end": 15.252,
+      "break_after": false
+    },
+    {
+      "text": "conmigo",
+      "start": 15.252,
+      "end": 16.662,
+      "break_after": true
+    },
+    {
+      "text": "Feel",
+      "start": 16.8,
+      "end": 17.4,
+      "break_after": false
+    },
+    {
+      "text": "the",
+      "start": 17.4,
+      "end": 17.7,
+      "break_after": false
+    },
+    {
+      "text": "rhythm",
+      "start": 17.7,
+      "end": 19.062,
+      "break_after": true
+    },
+    {
+      "text": "sing",
+      "start": 19.2,
+      "end": 19.692,
+      "break_after": false
+    },
+    {
+      "text": "it",
+      "start": 19.692,
+      "end": 20.064,
+      "break_after": false
+    },
+    {
+      "text": "with",
+      "start": 20.064,
+      "end": 20.4,
+      "break_after": false
+    },
+    {
+      "text": "me",
+      "start": 20.4,
+      "end": 21.462,
+      "break_after": true
+    }
+  ]
+}

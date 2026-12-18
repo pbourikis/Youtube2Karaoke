@@ -1,0 +1,34 @@
+# Isolated environment and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.cache/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+# Never commit users' songs, projects, credentials or ML weights
+Videos/
+.env
+.env.*
+cookies*.txt
+*.onnx
+*.pt
+*.bin
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.webm
+*.mp4
+*.lrc
+*.srt
+*.ass
+*.f32
+.kyma-*/
+!.gitignore
+!assets/demo.flac
+!web/sample.mp4

@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+import json
+import re
+import tempfile
+import threading
+import unittest
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+from studio.common import ROOT
+from studio.webapp import Handler, Studio
+
+
+class WebTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.folder = Path(cls.temp.name)
+
+        class TestSession(Handler):
+            studio = Studio(cls.folder)
+
+        cls.token = TestSession.studio.token
+        cls.http = ThreadingHTTPServer(("127.0.0.1", 0), TestSession)
+        cls.thread = threading.Thread(target=cls.http.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.http.shutdown()
+        cls.thread.join()
+        cls.http.server_close()
+        cls.temp.cleanup()
+
+    def call(self, method, path, body=b"", headers=None):
+        client = HTTPConnection("127.0.0.1", self.http.server_port, timeout=10)
+        try:
+            client.request(method, path, body, headers or {})
+            response = client.getresponse()
+            return response.status, response.headers, response.read()
+        finally:
+            client.close()
+
+    def test_ui_elements_have_unique_ids(self):
+        code, headers, content = self.call("GET", "/")
+        self.assertEqual(code, 200)
+        self.assertIn(self.token.encode(), content)
+        ids = re.findall(rb'\bid="([^"]+)"', content)
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
+        self.assertEqual(headers["Cross-Origin-Resource-Policy"], "same-origin")
+
+    def test_player_supports_seeking(self):
+        code, headers, body = self.call("GET", "/sample.mp4", headers={"Range": "bytes=200-399"})
+        self.assertEqual(code, 206)
+        self.assertEqual(headers["Content-Length"], "200")
+        self.assertEqual(body, (ROOT / "web" / "sample.mp4").read_bytes()[200:400])
+        self.assertEqual(self.call("GET", "/sample.mp4", headers={"Range": "bytes=99-5"})[0], 416)
+
+    def test_local_restrictions(self):
+        self.assertEqual(self.call("GET", "/", headers={"Host": "invalid.example"})[0], 403)
+        self.assertEqual(self.call("POST", "/api/new", b"{}")[0], 403)
+        self.assertEqual(self.call("GET", "/../studio/engine.py")[0], 404)
+        self.assertEqual(self.call("GET", "/files/../.env")[0], 404)
+        payload = json.dumps({"options": {}, "source": "file:///etc/hosts"}).encode()
+        code, _, body = self.call("POST", "/api/new", payload, {"X-Kyma-Token": self.token})
+        self.assertEqual(code, 400)
+        self.assertIn("YouTube", json.loads(body)["error"])
+
+    @patch("studio.webapp.search", return_value=[])
+    def test_catalogue_is_opt_in(self, search):
+        self.call("GET", "/")
+        self.call("GET", "/api/projects")
+        search.assert_not_called()
+        payload = json.dumps({"query": "Κύμα", "artist": "Μουσική"}).encode()
+        code, _, body = self.call("POST", "/api/search", payload, {"X-Kyma-Token": self.token})
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body), [])
+        search.assert_called_once_with("Κύμα", "Μουσική")
+
+
+if __name__ == "__main__":
+    unittest.main()

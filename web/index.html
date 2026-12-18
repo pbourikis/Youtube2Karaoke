@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="el">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="kyma-token" content="__SECRET__" />
+    <title>Κύμα · Καραόκε</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none" aria-hidden="true">
+      <symbol id="folder" viewBox="0 0 24 24">
+        <path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+        <path d="M3 10h18" />
+      </symbol>
+      <symbol id="help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.2 9a2.8 2.8 0 1 1 4.5 2.2C12.3 12.2 12 12.5 12 14M12 17h.01" />
+      </symbol>
+      <symbol id="yt" viewBox="0 0 24 24">
+        <rect x="1" y="4.5" width="22" height="15" rx="4" fill="currentColor" stroke="none" />
+        <path d="m10 9 5 3-5 3Z" fill="var(--playhole,#fff)" stroke="none" />
+      </symbol>
+      <symbol id="file-icon" viewBox="0 0 24 24">
+        <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6M9 15h6m-3 3v-6" />
+      </symbol>
+      <symbol id="music" viewBox="0 0 24 24">
+        <path d="m9 17-.1-11 11-2v11M9 10l11-2" />
+        <ellipse cx="6" cy="17.5" rx="3" ry="2.5" />
+        <ellipse cx="17" cy="15.5" rx="3" ry="2.5" />
+      </symbol>
+      <symbol id="link" viewBox="0 0 24 24">
+        <path d="m10 13.5 4-4M7.5 9.5 5 12a5 5 0 0 0 7 7l2.5-2.5M9.5 7.5 12 5a5 5 0 0 1 7 7l-2.5 2.5" />
+      </symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="sliders" viewBox="0 0 24 24">
+        <path d="M3 6h2m5 0h11M3 12h10m5 0h3M3 18h4m5 0h9" />
+        <circle cx="7.5" cy="6" r="2" />
+        <circle cx="15.5" cy="12" r="2" />
+        <circle cx="9.5" cy="18" r="2" />
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <path
+          d="M7 4.7a.7.7 0 0 1 1-.6l12 7.3a.7.7 0 0 1 0 1.2L8 19.9a.7.7 0 0 1-1-.6Z"
+          fill="currentColor"
+          stroke="none"
+        />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
+      <symbol id="volume" viewBox="0 0 24 24">
+        <path d="M4 9h3l5-4v14l-5-4H4ZM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" />
+      </symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path d="M4 9h3l5-4v14l-5-4H4ZM16 10l5 5m0-5-5 5" /></symbol>
+      <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5" /></symbol>
+      <symbol id="shuffle" viewBox="0 0 24 24">
+        <path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4-3M15 8c1-1 2-2 3-2h3M18 3l3 3-3 3" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="edit" viewBox="0 0 24 24">
+        <path d="M4 16 16.5 3.5a1.5 1.5 0 0 1 2 0l2 2a1.5 1.5 0 0 1 0 2L8 20l-5 1Zm10-10 4 4" />
+      </symbol>
+      <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" stroke-width="2.8" /></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" /></symbol>
+      <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" /></symbol>
+      <symbol id="globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <ellipse cx="12" cy="12" rx="4" ry="9" />
+        <path d="M3 12h18" />
+      </symbol>
+      <symbol id="monitor" viewBox="0 0 24 24">
+        <rect x="2.5" y="4" width="19" height="13" rx="2.5" />
+        <path d="M12 17v3m-4 0h8" />
+      </symbol>
+    </svg>
+    <header>
+      <nav>
+        <div class="brand">
+          <img src="/icon.svg" alt="" width="42" height="40" /><b>Κύμα</b><span>karaoke</span>
+        </div>
+        <div class="nav-actions">
+          <button class="plain" id="library">
+            <svg><use href="#folder" /></svg>Τα έργα μου
+          </button>
+          <button class="plain" id="helpBtn" aria-label="Βοήθεια">
+            <svg><use href="#help" /></svg><span>Βοήθεια</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <section class="builder">
+        <h1>Νέο καραόκε</h1>
+        <p class="intro">Διάλεξε τραγούδι και φτιάξε βίντεο με συγχρονισμένους στίχους.</p>
+        <form id="create">
+          <fieldset id="setup">
+            <div class="segments" role="group" aria-label="Πηγή τραγουδιού">
+              <button type="button" data-mode="youtube" aria-pressed="true">
+                <svg><use href="#yt" /></svg>YouTube
+              </button>
+              <button type="button" data-mode="local" aria-pressed="false">
+                <svg><use href="#file-icon" /></svg>Αρχείο
+              </button>
+              <button type="button" data-mode="demo" aria-pressed="false">
+                <svg><use href="#music" /></svg>Δείγμα
+              </button>
+            </div>
+            <div class="source" id="urlBox">
+              <svg><use href="#link" /></svg>
+              <input
+                id="url"
+                type="text"
+                inputmode="url"
+                placeholder="Επικόλλησε σύνδεσμο YouTube"
+                aria-label="Σύνδεσμος YouTube"
+                autocomplete="off"
+                spellcheck="false"
+                maxlength="4096"
+                required
+              />
+            </div>
+            <label id="localBox" class="source pickfile" hidden>
+              <svg><use href="#upload" /></svg><span id="filename">Επίλεξε ή σύρε αρχείο ήχου ή βίντεο</span>
+              <input id="file" type="file" accept="audio/*,video/*,.webm,.flac,.mkv,.m4a,.opus" />
+            </label>
+            <div class="source demo-box" id="demoBox" hidden>
+              <svg><use href="#music" /></svg><span>Φώτα στο κύμα · 0:24</span>
+            </div>
+            <div id="audioSettings">
+              <label for="lang">Γλώσσα στίχων</label>
+              <div class="select with-icon">
+                <svg><use href="#globe" /></svg>
+                <select id="lang">
+                  <option value="auto">Αυτόματη αναγνώριση</option>
+                  <option value="el">Ελληνικά</option>
+                  <option value="es">Ισπανικά</option>
+                  <option value="en">Αγγλικά</option>
+                </select>
+                <svg><use href="#down" /></svg>
+              </div>
+              <button type="button" class="lyrics-pick" id="referenceBtn">
+                <svg><use href="#music" /></svg>
+                <span><b>Στίχοι</b><small id="refStatus">Από τη φωνή</small></span>
+                <span class="lyric-link" id="refAction">Προσθήκη ή αναζήτηση</span>
+              </button>
+              <div class="labelrow">
+                <label for="vocals">Ένταση φωνής</label><output id="voiceVal" for="vocals">0%</output>
+              </div>
+              <input id="vocals" type="range" min="0" max="100" step="1" value="0" />
+              <div class="endpoints"><span>Μόνο μουσική</span><span>Αρχική μίξη</span></div>
+            </div>
+            <p id="demoNote" hidden>
+              Πρωτότυπη μουσική με έτοιμους στίχους στα ελληνικά, τα ισπανικά και τα αγγλικά. Παίζει χωρίς
+              λήψη μοντέλων.
+            </p>
+            <details id="settings">
+              <summary>
+                <svg><use href="#sliders" /></svg>Περισσότερες ρυθμίσεις<svg><use href="#down" /></svg>
+              </summary>
+              <div class="more">
+                <label for="title">Τίτλος βίντεο</label>
+                <input id="title" placeholder="Από το τραγούδι" type="text" maxlength="200" />
+                <label for="height">Ανάλυση</label>
+                <div class="select">
+                  <select id="height">
+                    <option value="1080">Full HD · 1080p</option>
+                    <option value="720">HD · 720p</option></select
+                  ><svg><use href="#down" /></svg>
+                </div>
+                <div id="asr">
+                  <label for="model">Μοντέλο αναγνώρισης</label>
+                  <div class="select">
+                    <select id="model">
+                      <option value="small">Small · Ισορροπημένο</option>
+                      <option value="large-v3-turbo">Large v3 Turbo · Μεγαλύτερη ακρίβεια</option>
+                      <option value="tiny">Tiny · Γρήγορη δοκιμή</option>
+                      <option value="medium">Medium · Μεγαλύτερο μοντέλο</option>
+                      <option value="large-v3">Large v3 · Απαιτεί περισσότερη μνήμη</option></select
+                    ><svg><use href="#down" /></svg>
+                  </div>
+                  <label class="tick"
+                    ><input id="denoise" type="checkbox" />Διπλό πέρασμα διαχωρισμού φωνής</label
+                  >
+                </div>
+              </div>
+            </details>
+            <button class="primary" type="submit" id="generate">
+              <span>Δημιουργία καραόκε</span><svg><use href="#right" /></svg>
+            </button>
+          </fieldset>
+        </form>
+        <div class="notice" id="error" role="alert" hidden></div>
+        <div class="job" id="job" role="status" hidden>
+          <div class="labelrow"><strong id="step"></strong><span id="percent"></span></div>
+          <progress id="progress" max="100" value="0"></progress>
+          <button class="plain" id="cancel" type="button">Ακύρωση</button>
+        </div>
+      </section>
+      <section class="preview">
+        <div class="preview-head">
+          <h2 id="preview-title">Προεπισκόπηση</h2>
+          <span id="badge">Δείγμα</span>
+        </div>
+        <div class="player" id="player">
+          <video
+            id="video"
+            poster="/poster.jpg"
+            src="/sample.mp4"
+            preload="metadata"
+            playsinline
+            aria-label="Βίντεο καραόκε"
+          ></video>
+          <div class="player-bar">
+            <button id="toggle" aria-label="Αναπαραγωγή">
+              <svg><use href="#play" /></svg>
+            </button>
+            <time id="elapsed">0:00</time
+            ><input
+              type="range"
+              id="seek"
+              min="0"
+              max="24"
+              step="0.01"
+              value="0"
+              aria-label="Θέση στο τραγούδι"
+            /><time id="length">0:24</time>
+            <button id="sound" aria-label="Σίγαση">
+              <svg><use href="#volume" /></svg>
+            </button>
+            <button id="expand" aria-label="Πλήρης οθόνη">
+              <svg><use href="#full" /></svg>
+            </button>
+          </div>
+        </div>
+        <div id="themeBox">
+          <div class="labelrow">
+            <h3>Φόντο εξαγωγής</h3>
+            <span id="themeName">Τυχαίο</span>
+          </div>
+          <div class="swatches" id="themes" role="group" aria-label="Χρώμα φόντου"></div>
+        </div>
+        <div id="result" hidden>
+          <div class="result-actions">
+            <a id="download" class="primary" download
+              ><svg><use href="#save" /></svg>Λήψη MP4</a
+            >
+            <button class="secondary" id="editBtn">
+              <svg><use href="#edit" /></svg>Διόρθωση στίχων
+            </button>
+          </div>
+          <div class="links">
+            <a id="flac" download>Μουσική FLAC</a><a id="lrc" download>Στίχοι LRC</a
+            ><a id="json" download>Χρόνοι JSON</a>
+          </div>
+          <p class="metadata" id="about"></p>
+          <p id="alignmentInfo" class="match-note" hidden></p>
+          <p class="path" id="savedPath"></p>
+          <button id="reset" class="plain">
+            <svg><use href="#plus" /></svg>Νέο τραγούδι
+          </button>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span><i></i>Τοπική επεξεργασία</span><span>Τα έργα αποθηκεύονται στον φάκελο Videos.</span>
+    </footer>
+    <dialog id="helpDialog">
+      <div class="dialog-head">
+        <h2>Πώς λειτουργεί</h2>
+        <button class="close" aria-label="Κλείσιμο">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <div class="helptext">
+        <h3>1. Δώσε ένα τραγούδι</h3>
+        <p>
+          Χρησιμοποίησε ένα βίντεο YouTube ή ένα αρχείο που έχεις δικαίωμα να επεξεργαστείς. Το «Δείγμα»
+          λειτουργεί χωρίς σύνδεση μετά την εγκατάσταση.
+        </p>
+        <h3>2. Διάλεξε γλώσσα και μίξη</h3>
+        <p>
+          Η αυτόματη επιλογή βρίσκει την κύρια γλώσσα ανάμεσα σε ελληνικά, ισπανικά και αγγλικά. Στο 0%
+          αφαιρείται όσο γίνεται η φωνή. Στο 100% διατηρείται η αρχική μίξη.
+        </p>
+        <h3>Προσθήκη ή αναζήτηση στίχων</h3>
+        <p>
+          Δώσε το κείμενο, ένα αρχείο TXT/LRC ή διάλεξε εκτέλεση από το LRCLIB. Η αναζήτηση στέλνει μόνο τον
+          τίτλο και τον καλλιτέχνη που έδωσες. Οι χρόνοι προσαρμόζονται στην ηχογράφησή σου. Για αλλαγή λίγων
+          λέξεων, βάλε και μερικές σωστές λέξεις γύρω τους και επίλεξε «Μόνο απόσπασμα».
+        </p>
+        <h3>3. Πάτησε «Δημιουργία καραόκε»</h3>
+        <p>
+          Η πρώτη χρήση κατεβάζει μοντέλα περίπου 550 MB στις βασικές ρυθμίσεις. Η αναγνώριση και ο
+          διαχωρισμός γίνονται στον υπολογιστή σου. Η επεξεργασία μπορεί να πάρει αρκετά λεπτά.
+        </p>
+        <h3>4. Έλεγξε το αποτέλεσμα</h3>
+        <p>
+          Στη «Διόρθωση στίχων» θα βρεις τις λέξεις και τους χρόνους τους. Με τη νέα εξαγωγή ενημερώνεται το
+          βίντεο του έργου. Το αρχείο εισόδου μένει ανέπαφο.
+        </p>
+      </div>
+    </dialog>
+    <dialog id="libraryDialog">
+      <div class="dialog-head">
+        <h2>Τα έργα μου</h2>
+        <button class="close" aria-label="Κλείσιμο">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <div id="projectList"></div>
+    </dialog>
+    <dialog id="editor">
+      <div class="dialog-head">
+        <h2>Διόρθωση στίχων</h2>
+        <button class="close" aria-label="Κλείσιμο">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <div class="edit-top">
+        <p id="listenLabel"></p>
+        <button class="plain" id="alignBtn">
+          <svg><use href="#music" /></svg>Προσθήκη ή αναζήτηση
+        </button>
+      </div>
+      <audio id="guide" controls preload="metadata"></audio>
+      <div class="edit-options">
+        <label>Τίτλος<input type="text" maxlength="200" id="editTitle" /></label>
+        <label>Φόντο<select id="editTheme"></select></label>
+        <label>Μετατόπιση (δ.)<input type="number" step="0.01" min="-60" max="60" id="offset" /></label>
+      </div>
+      <p class="hint">
+        Πάτησε ▶ για ακρόαση της λέξης. Θετική μετατόπιση δείχνει όλους τους στίχους αργότερα.
+      </p>
+      <div id="editorReport" hidden>
+        <span id="report"></span><button class="plain" id="uncertain">Επόμενη εκτίμηση</button>
+      </div>
+      <div class="word-list">
+        <div class="word-row columns">
+          <span></span><span>Λέξη</span><span>Αρχή (δ.)</span><span>Τέλος (δ.)</span
+          ><span title="Αλλαγή γραμμής">↵</span>
+        </div>
+        <div id="words"></div>
+      </div>
+      <div class="notice" id="validation" role="alert" hidden></div>
+      <div class="editor-end">
+        <button class="plain" id="addWord">
+          <svg><use href="#plus" /></svg>Λέξη</button
+        ><button class="primary" id="saveWords">
+          Νέα εξαγωγή MP4<svg><use href="#right" /></svg>
+        </button>
+      </div>
+    </dialog>
+    <dialog id="referenceDialog">
+      <div class="dialog-head">
+        <h2>Στίχοι τραγουδιού</h2>
+        <button class="close" aria-label="Κλείσιμο">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <div class="segments" role="group" aria-label="Εισαγωγή στίχων">
+        <button id="pasteTab" aria-pressed="true">
+          <svg><use href="#edit" /></svg>Κείμενο
+        </button>
+        <button id="searchTab" aria-pressed="false">
+          <svg><use href="#globe" /></svg>Αναζήτηση online
+        </button>
+      </div>
+      <div id="pastePanel">
+        <div class="text-tools">
+          <label for="refText">Ένας στίχος ανά γραμμή</label
+          ><label class="import"
+            >Άνοιγμα TXT ή LRC<input type="file" id="refFile" accept=".txt,.lrc,text/plain"
+          /></label>
+        </div>
+        <textarea
+          id="refText"
+          rows="8"
+          maxlength="120000"
+          placeholder="Επικόλλησε εδώ τους στίχους, μαζί με τα ρεφρέν. Δεν χρειάζεται να βάλεις χρόνους."
+        ></textarea>
+        <p id="sourceCredit" class="hint" hidden></p>
+        <label class="tick"
+          ><input type="checkbox" id="fragment" />Μόνο απόσπασμα · κράτησε τις υπόλοιπες λέξεις</label
+        >
+        <p class="hint">
+          Το Κύμα αντιστοιχίζει το κείμενο στη φωνή και εκτιμά τους χρόνους που λείπουν. Για απόσπασμα, βάλε
+          και λίγες σωστές λέξεις στην αρχή και στο τέλος.
+        </p>
+      </div>
+      <div id="searchPanel" hidden>
+        <label class="tick"
+          ><input type="checkbox" id="autoSearch" />Αυτόματη αναζήτηση με τον τίτλο του τραγουδιού</label
+        >
+        <div id="manualSearch">
+          <form id="lookup">
+            <input
+              id="query"
+              type="text"
+              aria-label="Τίτλος τραγουδιού"
+              required
+              maxlength="240"
+              placeholder="Τίτλος τραγουδιού"
+            />
+            <input
+              id="artist"
+              type="text"
+              aria-label="Καλλιτέχνης"
+              maxlength="160"
+              placeholder="Καλλιτέχνης, αν τον ξέρεις"
+            />
+            <button id="searchBtn" class="secondary">Αναζήτηση</button>
+          </form>
+          <p class="hint" id="searchHelp">Διάλεξε την εκτέλεση που ταιριάζει στον τίτλο και τη διάρκεια.</p>
+          <div id="candidates"></div>
+        </div>
+        <p id="autoInfo" class="hint" hidden>
+          Αν δεν βρεθεί αρκετά κοντινή εκτέλεση, παραμένουν οι στίχοι από τη φωνή.
+        </p>
+        <p class="privacy">
+          Στο LRCLIB στέλνονται μόνο στοιχεία αναζήτησης, όπως τίτλος και καλλιτέχνης. Ο ήχος μένει στον
+          υπολογιστή σου.
+        </p>
+      </div>
+      <div class="notice" id="refError" hidden role="alert"></div>
+      <div class="editor-end">
+        <button class="plain" id="clearRef">Από τη φωνή</button
+        ><button class="primary" id="useRef">Χρήση στίχων</button>
+      </div>
+    </dialog>
+  </body>
+</html>

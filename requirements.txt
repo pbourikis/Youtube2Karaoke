@@ -1,0 +1,11 @@
+# Tested on CPython 3.12. All packages have CPU wheels.
+numpy>=2.0,<3
+onnxruntime>=1.20,<2
+faster-whisper>=1.2.1,<2
+imageio-ffmpeg>=0.6,<1
+Pillow>=11,<14
+requests>=2.32,<3
+yt-dlp[default]>=2025.11.12
+deno>=2.3,<3
+rapidfuzz>=3.9,<4
+PyYAML>=6,<7
