@@ -29,6 +29,9 @@ cookies*.txt
 *.ass
 *.f32
 .kyma-*/
+.audio-*
+.record-*/
+.render-*/
 !.gitignore
 !assets/demo.flac
 !web/sample.mp4

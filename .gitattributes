@@ -9,4 +9,5 @@
 *.woff2 binary
 *.jpg binary
 *.ico binary
+*.exe binary
 *.lock text eol=lf

@@ -23,9 +23,14 @@ class WebTests(unittest.TestCase):
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()
         cls.folder = Path(cls.temp.name)
+        cls.recorded = threading.Event()
 
         class TestSession(Handler):
             studio = Studio(cls.folder)
+
+            def recording(self, length):
+                super().recording(length)
+                cls.recorded.set()
 
         cls.token = TestSession.studio.token
         cls.http = ThreadingHTTPServer(("127.0.0.1", 0), TestSession)
@@ -125,6 +130,9 @@ class WebTests(unittest.TestCase):
             self.assertEqual(len(stream.codec_context.layout.channels), 2)
             pcm = np.concatenate([frame.to_ndarray().ravel() for frame in audio.decode(stream)])
             np.testing.assert_allclose(pcm / float(2**31), x.ravel(), atol=2e-7)
+        # The client may have finished reading while the server is still
+        # exiting the temporary directory context.
+        self.assertTrue(self.recorded.wait(5))
         self.assertFalse(any(self.folder.glob(".record-*")))
 
 
