@@ -19,16 +19,16 @@ MARKER = ENV / ".installed"
 
 def main() -> int:
     if sys.version_info < (3, 11) or sys.maxsize < 2**32:
-        print("Χρειάζεται Python 3.11 ή νεότερη 64-bit. Προτείνεται η 3.12.")
+        print("Use 64-bit Python 3.11 or newer. We recommend 3.12 or 3.13.")
         return 2
     os.environ.setdefault("PYTHONUTF8", "1")
     if not PYTHON.is_file():
-        print("Δημιουργία τοπικού περιβάλλοντος Python…", flush=True)
+        print("Creating a private Python environment…", flush=True)
         venv.EnvBuilder(with_pip=True).create(ENV)
     fingerprint = hashlib.sha256(REQUIREMENTS.read_bytes()).hexdigest()
     update = "--update" in sys.argv[1:]
     if update or not MARKER.is_file() or MARKER.read_text().strip() != fingerprint:
-        print("Εγκατάσταση εργαλείων για το Κύμα. Η πρώτη φορά χρειάζεται σύνδεση.", flush=True)
+        print("Preparing Kyma. The first run needs an internet connection.", flush=True)
         subprocess.run([str(PYTHON), "-m", "pip", "install", "--upgrade", "pip"], check=True)
         subprocess.run(
             [str(PYTHON), "-m", "pip", "install", "--upgrade", "-r", str(REQUIREMENTS)], check=True
@@ -46,7 +46,7 @@ if __name__ == "__main__":
         sys.exit(130)
     except (OSError, subprocess.CalledProcessError) as exc:
         print(
-            f"Η εγκατάσταση ή η εκκίνηση διακόπηκε.\n{exc}\n"
-            "Έλεγξε τη σύνδεση και την έκδοση Python. Δες το README.md."
+            f"Kyma could not start.\n{exc}\n"
+            "Check your internet connection and Python version. See README.md for help."
         )
         sys.exit(1)

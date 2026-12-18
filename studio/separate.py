@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -41,9 +42,19 @@ def model_file(progress: Progress) -> Path:
         with target.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() == SHA256:
                 return target
-    progress(11, "Πρώτη λήψη μοντέλου διαχωρισμού · 67 MB")
     with tempfile.TemporaryDirectory(dir=cache) as folder:
         partial = Path(folder) / "download.onnx"
+        previous = os.environ.get("KYMA_PREVIOUS_UVR")
+        if previous and (Path(previous) / MODEL).is_file():
+            with (Path(previous) / MODEL).open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() == SHA256:
+                    progress(11, "Copying your vocal separation model to the portable folder")
+                    stream.seek(0)
+                    with partial.open("wb") as out:
+                        shutil.copyfileobj(stream, out)
+                    os.replace(partial, target)
+                    return target
+        progress(11, "Downloading the vocal separation model · 67 MB")
         digest = hashlib.sha256()
         try:
             with requests.get(URL, stream=True, timeout=(15, 120)) as response:
@@ -54,18 +65,18 @@ def model_file(progress: Progress) -> Path:
                         digest.update(part)
                         size = stream.tell()
                         if size > 70_000_000:
-                            raise UserError("Λάθος μέγεθος μοντέλου διαχωρισμού.")
+                            raise UserError("Unexpected size for the vocal separation model.")
                         progress(
                             11 + 3 * min(size / 66_759_214, 1),
-                            f"Μοντέλο διαχωρισμού · {size / 1e6:.0f} / 67 MB",
+                            f"Vocal separation model · {size / 1e6:.0f} / 67 MB",
                         )
         except requests.RequestException as error:
             raise UserError(
-                "Αποτυχία λήψης του μοντέλου UVR από το GitHub. Δοκίμασε ξανά "
-                "ή επίλεξε 100% φωνή για να κρατήσεις ολόκληρη τη μίξη."
+                "Could not download the UVR model from GitHub. Try again "
+                "or set vocals to 100% to keep the original mix."
             ) from error
         if digest.hexdigest() != SHA256:
-            raise UserError("Ο έλεγχος SHA-256 του μοντέλου UVR απέτυχε. Δοκίμασε ξανά.")
+            raise UserError("The UVR model failed its SHA-256 integrity check. Try again.")
         os.replace(partial, target)
     return target
 
@@ -112,7 +123,7 @@ def separate(
     import onnxruntime as ort
 
     model = model_file(progress)
-    progress(14, "Διαχωρισμός μουσικής και φωνής")
+    progress(14, "Separating vocals from music")
     config = ort.SessionOptions()
     config.intra_op_num_threads = threads()
     config.inter_op_num_threads = 1
@@ -143,12 +154,12 @@ def separate(
             isolated = mix[start : start + count] - instrumental
             output = instrumental + (vocals / 100) * isolated
             if not np.all(np.isfinite(output)):
-                raise UserError("Το αρχείο περιέχει μη έγκυρα δείγματα ήχου.")
+                raise UserError("This file contains invalid audio samples.")
             peak = max(peak, float(np.max(np.abs(output))))
             output.astype("<f4", copy=False).tofile(backing_out)
             isolated.astype("<f4", copy=False).tofile(voice_out)
             ratio = (start + count) / size
-            progress(14 + 31 * ratio, f"Διαχωρισμός μουσικής και φωνής · {ratio:.0%}")
+            progress(14 + 31 * ratio, f"Separating vocals from music · {ratio:.0%}")
             if last:
                 break
     # Leave headroom for AAC without applying a compressor or flattening dynamics.

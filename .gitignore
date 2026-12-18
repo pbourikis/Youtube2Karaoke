@@ -32,3 +32,7 @@ cookies*.txt
 !.gitignore
 !assets/demo.flac
 !web/sample.mp4
+
+# Local portable builds
+dist/
+KymaData/

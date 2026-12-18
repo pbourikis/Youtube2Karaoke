@@ -15,16 +15,26 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
+from . import spotify
 from .catalog import search
-from .common import ASSETS, ROOT, Options, UserError
+from .common import ASSETS, MODELS, ROOT, Options, UserError
 from .engine import GUIDE, LRC, PROJECT, TRACK, VIDEO, create, revise
 from .lyrics import read_json
-from .media import youtube_url
-from .syncjob import Reference, realign
+from .media import convert, youtube_url
+from .models import cached
+from .syncjob import SPEECH, Reference, realign
 
 STATIC = {
     "/" + name: ROOT / "web" / name
-    for name in ("app.js", "style.css", "poster.jpg", "sample.mp4", "icon.svg")
+    for name in (
+        "app.js",
+        "recorder.js",
+        "pcm.js",
+        "style.css",
+        "poster.jpg",
+        "sample.mp4",
+        "icon.svg",
+    )
 }
 STATIC["/Inter.woff2"] = ASSETS / "Inter.woff2"
 ALLOWED = {VIDEO, PROJECT, TRACK, LRC}
@@ -58,7 +68,7 @@ class Studio:
         for folder in self.parent.iterdir():
             if project_id(folder) == key and valid_project(folder):
                 return folder
-        raise UserError("Δεν βρέθηκε το έργο σε αυτόν τον φάκελο.")
+        raise UserError("Could not find the project in this folder.")
 
     def projects(self) -> list:
         rows = []
@@ -82,16 +92,16 @@ class Studio:
 
     def update(self, percent, message):
         if self.cancel.is_set() and percent < 100:
-            raise UserError("Η δημιουργία ακυρώθηκε.")
+            raise UserError("Export canceled.")
         with self.lock:
             self.status.update(percent=min(99, percent), message=message)
 
     def run(self, action, upload=None, preview_id=None):
         with self.lock:
             if self.status["state"] == "running":
-                raise UserError("Μια εργασία βρίσκεται ήδη σε εξέλιξη.")
+                raise UserError("A job is already running.")
             self.cancel.clear()
-            self.status = {"state": "running", "percent": 0, "message": "Προετοιμασία"}
+            self.status = {"state": "running", "percent": 0, "message": "Getting ready"}
 
         def worker():
             try:
@@ -103,7 +113,7 @@ class Studio:
                         "state": "done",
                         "id": project_id(result.folder),
                         "percent": 100,
-                        "message": "Το βίντεο είναι έτοιμο.",
+                        "message": "Your video is ready.",
                     }
             except Exception as error:  # noqa: BLE001  Keep the worker boundary visible to the UI.
                 if not isinstance(error, UserError):
@@ -111,7 +121,7 @@ class Studio:
                 reason = (
                     str(error)
                     if isinstance(error, (UserError, OSError, ValueError))
-                    else f"Η επεξεργασία απέτυχε. {str(error)[:300]}"
+                    else f"Processing failed. {str(error)[:300]}"
                 )
                 status = {"state": "error", "message": reason}
             finally:
@@ -147,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; "
-            "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+            "media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
         )
         for key, value in (extra or {}).items():
             self.send_header(key, value)
@@ -161,7 +171,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_file(self, path: Path, attachment=False):
         if not path.is_file():
-            raise UserError("Το αρχείο δεν υπάρχει.")
+            raise UserError("File not found.")
         size = path.stat().st_size
         start, end = 0, size - 1
         code = 200
@@ -217,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.allowed_host():
-            return self.respond({"error": "Τοπική πρόσβαση μόνο."}, 403)
+            return self.respond({"error": "Local access only."}, 403)
         target = urlsplit(self.path)
         path = target.path
         try:
@@ -235,30 +245,73 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(status)
             elif path == "/api/projects":
                 self.respond(self.studio.projects())
+            elif path == "/api/models":
+                self.respond([name for name in MODELS if cached(name)])
             elif path.startswith("/api/project/"):
                 folder = self.studio.project(path.split("/")[-1])
                 guide = folder / GUIDE
+                speech = folder / SPEECH
                 self.respond(
                     {
                         **read_json(folder / PROJECT),
                         "folder": str(folder),
                         "guide": guide.is_file() and not guide.is_symlink(),
+                        "can_relisten": speech.is_file() and not speech.is_symlink(),
                     }
                 )
             elif path.startswith("/files/"):
                 parts = path.split("/")
                 if len(parts) != 4 or parts[-1] not in ALLOWED | {GUIDE}:
-                    raise UserError("Μη έγκυρο αρχείο.")
+                    raise UserError("Invalid file.")
                 folder = self.studio.project(parts[-2])
                 if (folder / parts[-1]).is_symlink():
-                    raise UserError("Μη έγκυρο αρχείο.")
+                    raise UserError("Invalid file.")
                 self.send_file(folder / parts[-1], attachment="download=1" in target.query)
             else:
-                self.respond({"error": "Δεν βρέθηκε."}, 404)
+                self.respond({"error": "Not found."}, 404)
         except (BrokenPipeError, ConnectionResetError):
             return
         except (OSError, ValueError, UserError) as error:
             self.respond({"error": str(error)}, 404)
+
+    def receive(self, out, remaining):
+        while remaining:
+            chunk = self.rfile.read(min(remaining, 1024 * 512))
+            if not chunk:
+                raise UserError("File transfer interrupted.")
+            out.write(chunk)
+            remaining -= len(chunk)
+
+    def recording(self, length):
+        """Return a FLAC from browser input samples. Never create a persistent recording here."""
+        channels = int(self.headers.get("X-Kyma-Channels", "0"))
+        rate = int(self.headers.get("X-Kyma-Sample-Rate", "0"))
+        if channels not in (1, 2) or not 8000 <= rate <= 192000:
+            raise UserError("Unsupported recording format.")
+        if not rate * channels <= length <= 256 * 1024**2 or length % (4 * channels):
+            raise UserError("Choose a recording between a quarter second and 256 MB.")
+        with tempfile.TemporaryDirectory(dir=self.studio.parent, prefix=".record-") as tmp:
+            raw, flac = Path(tmp) / "samples.f32", Path(tmp) / "recording.flac"
+            with raw.open("wb") as stream:
+                self.receive(stream, length)
+            convert(
+                "-f",
+                "f32le",
+                "-ac",
+                channels,
+                "-ar",
+                rate,
+                "-i",
+                raw,
+                "-c:a",
+                "flac",
+                "-sample_fmt",
+                "s32",
+                "-bits_per_raw_sample",
+                24,
+                flac,
+            )
+            self.send_file(flac)
 
     def do_POST(self):
         token = self.headers.get("X-Kyma-Token", "")
@@ -267,17 +320,19 @@ class Handler(BaseHTTPRequestHandler):
             or not token.isascii()
             or not secrets.compare_digest(self.studio.token, token)
         ):
-            return self.respond({"error": "Ανανέωσε τη σελίδα και δοκίμασε ξανά."}, 403)
+            return self.respond({"error": "Refresh the page and try again."}, 403)
         s = self.studio
         upload = None
         try:
             length = int(self.headers.get("Content-Length", "0"))
+            if self.path == "/api/recording":
+                return self.recording(length)
             if self.path == "/api/local":
                 if not 0 < length <= MAX_BODY:
-                    raise UserError("Επίλεξε αρχείο έως 2 GB ή χρησιμοποίησε τη γραμμή εντολών.")
+                    raise UserError("Choose a file up to 2 GB or use the command line.")
                 size = int(self.headers.get("X-Kyma-Metadata-Size", "0"))
                 if not 0 < size < min(length, MAX_JSON):
-                    raise UserError("Λάθος μέγεθος δεδομένων εισόδου.")
+                    raise UserError("Invalid input size.")
                 data = json.loads(self.rfile.read(size))
                 ref = Reference(**data.get("reference", {}))
                 options = Options(**data["options"])
@@ -286,13 +341,7 @@ class Handler(BaseHTTPRequestHandler):
                     dir=s.parent, prefix=".audio-", delete=False
                 ) as out:
                     upload = Path(out.name)
-                    remaining = length - size
-                    while remaining:
-                        chunk = self.rfile.read(min(remaining, 1024 * 512))
-                        if not chunk:
-                            raise UserError("Η ανάγνωση του αρχείου διακόπηκε.")
-                        out.write(chunk)
-                        remaining -= len(chunk)
+                    self.receive(out, length - size)
                 s.run(
                     lambda callback, file=upload: create(
                         file, s.parent, options, callback, local_title=name, reference=ref
@@ -302,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
                 upload = None
             else:
                 if not 0 <= length <= MAX_JSON:
-                    raise UserError("Το αρχείο στίχων είναι πολύ μεγάλο.")
+                    raise UserError("The lyrics file is too large.")
                 data = json.loads(self.rfile.read(length) or b"{}")
                 if self.path == "/api/new":
                     opts = Options(**data["options"])
@@ -314,13 +363,28 @@ class Handler(BaseHTTPRequestHandler):
                             source, s.parent, opts, callback, demo=demo, reference=ref
                         )
                     )
+                elif self.path == "/api/spotify":
+                    return self.respond(spotify.lookup(data["url"]))
+                elif self.path == "/api/matches":
+                    return self.respond(
+                        spotify.suggestions(data["title"], data["artist"], data["duration"])
+                    )
                 elif self.path == "/api/search":
                     return self.respond(search(data["query"], data.get("artist", "")))
                 elif self.path == "/api/align":
                     folder = s.project(data["id"])
                     ref = Reference(**data["reference"])
+                    retry = Options(**data["retry"]) if data.get("retry") else None
                     s.run(
-                        lambda callback: realign(folder, ref, callback, data.get("current")),
+                        lambda callback: realign(
+                            folder,
+                            ref,
+                            callback,
+                            data.get("current"),
+                            retry=retry,
+                            previous=data.get("previous"),
+                            gap=data.get("gap"),
+                        ),
                         preview_id=data["id"],
                     )
                 elif self.path == "/api/revise":
@@ -329,7 +393,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif self.path == "/api/cancel":
                     s.cancel.set()
                 else:
-                    return self.respond({"error": "Άγνωστη εντολή."}, 404)
+                    return self.respond({"error": "Unknown command."}, 404)
             self.respond({"ok": True}, 202)
         except (ValueError, KeyError, TypeError, AttributeError, OSError, UserError) as error:
             self.respond({"error": str(error)}, 400)
@@ -345,8 +409,8 @@ def serve(parent: Path, port: int = 0, open_browser: bool = True):
     with ThreadingHTTPServer(("127.0.0.1", port), Session) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(
-            f"Κύμα  •  {url}\nΦάκελος έργων  •  {Session.studio.parent}\n"
-            "Για κλείσιμο πάτησε Ctrl+C εδώ.",
+            f"Kyma  •  {url}\nProjects  •  {Session.studio.parent}\n"
+            "Keep this window open while you use Kyma. Press Ctrl+C here to quit.",
             flush=True,
         )
         if open_browser:

@@ -60,8 +60,8 @@ def tidy_recognition(words: list[Word], duration: float) -> list[Word]:
         result.append(replace(word, start=round(float(a), 3), end=round(float(b), 3)))
     if not result:
         raise UserError(
-            "Δεν εντοπίστηκαν στίχοι. Έλεγξε ότι ακούγεται η φωνή, διάλεξε γλώσσα "
-            "ή δοκίμασε μεγαλύτερο μοντέλο."
+            "No lyrics detected. Check that you can hear the singer, choose the language "
+            "or try a larger model."
         )
     return result
 
@@ -69,7 +69,7 @@ def tidy_recognition(words: list[Word], duration: float) -> list[Word]:
 def read_words(data: object, duration: float) -> list[Word]:
     """Validate human corrections instead of silently shifting later words."""
     if not isinstance(data, list) or not data:
-        raise UserError("Χρειάζεται τουλάχιστον μία λέξη με αρχή και τέλος.")
+        raise UserError("Add at least one word with a start and end time.")
     output = []
     for i, item in enumerate(data, 1):
         try:
@@ -77,16 +77,16 @@ def read_words(data: object, duration: float) -> list[Word]:
             start, end = round(float(item["start"]), 3), round(float(item["end"]), 3)
             force = item.get("break_after", False)
         except (KeyError, ValueError, TypeError, OverflowError) as error:
-            raise UserError(f"Λέξη {i} · χρειάζονται text, start και end.") from error
+            raise UserError(f"Word {i} · Include text, start and end.") from error
         if not text or len(text) > 160 or not isinstance(force, bool):
-            raise UserError(f"Λέξη {i} · έλεγξε το κείμενο και την αλλαγή γραμμής.")
+            raise UserError(f"Word {i} · Check the text and line break.")
         if not (0 <= start < end <= duration + 0.003) or start >= duration:
-            raise UserError(f"Λέξη {i} «{text}» · έλεγξε τους χρόνους (0–{duration:.3f} δευτ.).")
+            raise UserError(f"Word {i} “{text}” · Check the times (0–{duration:.3f} seconds).")
         if output and start < output[-1].end - 0.0001:
-            raise UserError(f"Λέξη {i} «{text}» · ξεκινά πριν τελειώσει η προηγούμενη.")
+            raise UserError(f"Word {i} “{text}” · Starts before the previous word ends.")
         timing = item.get("timing", "edited")
         if timing not in ("asr", "edited", "matched", "timed", "aligned", "estimated"):
-            raise UserError(f"Λέξη {i} · άγνωστος τύπος συγχρονισμού.")
+            raise UserError(f"Word {i} · Unknown timing method.")
         output.append(Word(text, start, end, force, timing))
     return output
 
@@ -95,11 +95,11 @@ def read_json(path: Path) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        raise UserError(f"Δεν διαβάζεται το αρχείο στίχων {path.name}.") from error
+        raise UserError(f"Could not read the lyrics file {path.name}.") from error
     if isinstance(data, list):
         return {"words": data}
     if not isinstance(data, dict) or "words" not in data:
-        raise UserError("Το JSON πρέπει να περιέχει μια λίστα words.")
+        raise UserError("The JSON must include a words list.")
     return data
 
 
@@ -110,7 +110,7 @@ def shifted(words: list[Word], seconds: float, duration: float) -> list[Word]:
         if w.end + seconds > 0 and w.start + seconds < duration
     ]
     if not adjusted:
-        raise UserError("Η μετατόπιση έβγαλε όλους τους στίχους εκτός του τραγουδιού.")
+        raise UserError("That offset moved every word outside the song.")
     return adjusted
 
 

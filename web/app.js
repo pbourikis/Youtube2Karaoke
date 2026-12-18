@@ -4,26 +4,30 @@ const token = document.querySelector("meta[name=kyma-token]").content;
 const video = $("video"),
   guide = $("guide");
 const languages = {
-  el: "Ελληνικά",
-  en: "Αγγλικά",
-  es: "Ισπανικά",
-  multi: "Τρεις γλώσσες",
-  auto: "Έτοιμοι στίχοι",
+  el: "Greek",
+  en: "English",
+  es: "Spanish",
+  multi: "Multilingual",
+  auto: "Timed lyrics",
 };
 const themes = {
-  random: ["Τυχαίο"],
-  violet: ["Βιολετί", "#8750d6", "#351d68", "#d05499"],
-  ocean: ["Ωκεανός", "#3677d9", "#123760", "#19b6ac"],
-  plum: ["Δαμάσκηνο", "#d7538f", "#561a43", "#8552c5"],
-  forest: ["Πετρόλ", "#11af95", "#07443b", "#386fb5"],
-  night: ["Νύχτα", "#7157dc", "#242458", "#3f8ddd"],
-  ember: ["Ηλιοβασίλεμα", "#e57243", "#512038", "#a83e65"],
+  random: ["Random"],
+  violet: ["Violet", "#8750d6", "#351d68", "#d05499"],
+  ocean: ["Ocean", "#3677d9", "#123760", "#19b6ac"],
+  plum: ["Plum", "#d7538f", "#561a43", "#8552c5"],
+  forest: ["Teal", "#11af95", "#07443b", "#386fb5"],
+  night: ["Midnight", "#7157dc", "#242458", "#3f8ddd"],
+  ember: ["Sunset", "#e57243", "#512038", "#a83e65"],
 };
 let mode = "youtube",
   theme = "random",
   project = null,
   jobTimer,
   editing = false;
+let track = null;
+let pendingRecognition = null;
+let trackRequest = 0;
+let matchRequest = 0;
 function icon(name) {
   const shape = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   const link = document.createElementNS(shape.namespaceURI, "use");
@@ -59,10 +63,10 @@ async function request(path, data, file) {
   try {
     response = await fetch(path, options);
   } catch {
-    throw new Error("Δεν υπάρχει σύνδεση με το Κύμα. Έλεγξε ότι τρέχει το πρόγραμμα.");
+    throw new Error("Lost the connection to Kyma. Check that the app is running.");
   }
   const answer = await response.json();
-  if (!response.ok) throw new Error(answer.error || "Η ενέργεια δεν ολοκληρώθηκε.");
+  if (!response.ok) throw new Error(answer.error || "Could not complete the request.");
   return answer;
 }
 
@@ -71,25 +75,187 @@ function sourceSelection(next) {
   for (const button of document.querySelectorAll("[data-mode]"))
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
   $("urlBox").hidden = mode !== "youtube";
+  $("spotifyBox").hidden = mode !== "spotify";
   $("localBox").hidden = mode !== "local";
+  $("openRecorder").hidden = mode !== "local";
   $("demoBox").hidden = $("demoNote").hidden = mode !== "demo";
   $("url").required = mode === "youtube";
+  $("spotifyUrl").required = mode === "spotify" && !track;
   $("file").required = mode === "local";
   $("asr").hidden = $("audioSettings").hidden = mode === "demo";
-  $("generate").querySelector("span").textContent =
-    mode === "demo" ? "Δημιουργία δείγματος" : "Δημιουργία καραόκε";
+  updateSource();
   notice();
 }
 for (const button of document.querySelectorAll("[data-mode]"))
   button.onclick = () => sourceSelection(button.dataset.mode);
+
+function trackName() {
+  return track && mode === "spotify"
+    ? [track.artist, track.title].filter(Boolean).join(" - ").slice(0, 200)
+    : "";
+}
+function updateSource() {
+  $("generate").querySelector("span").textContent =
+    mode === "demo" ? "Create demo" : mode === "spotify" && !track ? "Find Spotify track" : "Create karaoke";
+  $("title").placeholder = trackName() || "Use the song title";
+}
+function resetTrack() {
+  ++trackRequest;
+  ++matchRequest;
+  track = null;
+  $("spotifyInput").hidden = false;
+  $("spotifyResult").hidden = true;
+  $("spotifyUrl").required = mode === "spotify";
+  $("trackFile").value = $("trackVideo").value = "";
+  $("trackAudio").textContent = "Choose a recording you have permission to use.";
+  $("matches").replaceChildren();
+  $("findTrack").disabled = false;
+  $("findTrack").textContent = "Find";
+  updateSource();
+}
+$("url").oninput = () => {
+  if (/^(?:(?:https?:\/\/)?open\.spotify\.com\/|spotify:)/i.test($("url").value.trim())) {
+    resetTrack();
+    $("spotifyUrl").value = $("url").value.trim();
+    $("url").value = "";
+    sourceSelection("spotify");
+    $("spotifyUrl").focus();
+  }
+};
+$("changeTrack").onclick = () => {
+  resetTrack();
+  notice();
+  $("spotifyUrl").select();
+};
+$("spotifyUrl").oninput = resetTrack;
+async function findTrack() {
+  if (!$("spotifyUrl").reportValidity() || $("findTrack").disabled) return;
+  const seq = ++trackRequest;
+  notice();
+  $("findTrack").textContent = "Finding…";
+  $("findTrack").disabled = true;
+  try {
+    const data = await request("/api/spotify", { url: $("spotifyUrl").value.trim() });
+    if (seq !== trackRequest) return;
+    track = data;
+    $("spotifyInput").hidden = true;
+    $("spotifyResult").hidden = false;
+    $("spotifyUrl").required = false;
+    $("trackTitle").textContent = data.title;
+    $("trackArtist").textContent = [data.artist, data.duration ? clock(data.duration) : ""]
+      .filter(Boolean)
+      .join(" · ");
+    updateSource();
+    if (mode === "spotify") $("chooseVideo").focus();
+  } catch (error) {
+    if (seq === trackRequest && mode === "spotify") notice(error.message);
+  } finally {
+    if (seq === trackRequest) {
+      $("findTrack").disabled = false;
+      $("findTrack").textContent = "Find";
+    }
+  }
+}
+$("findTrack").onclick = findTrack;
+$("trackFile").onchange = () => {
+  const file = $("trackFile").files[0];
+  if (file) $("trackVideo").value = "";
+  $("trackAudio").textContent = file
+    ? "File · " + file.name
+    : "Choose a recording you have permission to use.";
+  notice();
+};
+$("trackVideo").oninput = () => {
+  $("trackFile").value = "";
+  $("trackAudio").textContent = $("trackVideo").value.trim()
+    ? "Audio from your YouTube link"
+    : "Choose a recording you have permission to use.";
+  notice();
+};
+$("recordings").onclose = () => ++matchRequest;
+$("chooseVideo").onclick = async () => {
+  const seq = ++matchRequest;
+  notice();
+  $("matches").replaceChildren();
+  $("matchingTrack").textContent = [trackName(), track.duration ? clock(track.duration) : ""]
+    .filter(Boolean)
+    .join(" · ");
+  $("matchStatus").textContent = "Looking for recordings on YouTube…";
+  $("openSearch").hidden = true;
+  $("openSearch").href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(trackName());
+  $("recordings").showModal();
+  try {
+    const { title, artist, duration } = track;
+    const rows = await request("/api/matches", { title, artist, duration });
+    if (seq !== matchRequest) return;
+    $("matchStatus").textContent = rows.length
+      ? "Select a recording or open it on YouTube first."
+      : "No results. Try a video link or your own file.";
+    $("openSearch").hidden = rows.length > 0;
+    for (const row of rows) {
+      const wrapper = document.createElement("div");
+      const button = document.createElement("button");
+      button.className = "candidate";
+      const name = document.createElement("span");
+      const title = document.createElement("strong");
+      title.textContent = row.title;
+      const channel = document.createElement("small");
+      channel.textContent = row.channel;
+      name.append(title, channel);
+      const time = document.createElement("time");
+      time.textContent = row.duration ? clock(row.duration) : "";
+      button.append(name, time);
+      button.onclick = () => {
+        $("trackFile").value = "";
+        $("trackVideo").value = row.url;
+        $("trackAudio").textContent = "YouTube · " + row.title;
+        $("recordings").close();
+      };
+      const link = document.createElement("a");
+      link.href = row.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Open ↗";
+      link.setAttribute("aria-label", "Open " + row.title + " on YouTube");
+      wrapper.append(button, link);
+      $("matches").append(wrapper);
+    }
+  } catch (error) {
+    if (seq === matchRequest) {
+      $("matchStatus").textContent = error.message;
+      $("openSearch").hidden = false;
+    }
+  }
+};
 $("file").onchange = () => {
-  $("filename").textContent = $("file").files[0]?.name || "Επίλεξε ή σύρε αρχείο ήχου ή βίντεο";
+  $("filename").textContent = $("file").files[0]?.name || "Choose or drop an audio or video file";
 };
 $("vocals").oninput = () => {
   gauge($("vocals"));
   $("voiceVal").textContent = $("vocals").value + "%";
   $("denoise").disabled = $("vocals").value === "100";
 };
+$("trim").onchange = () => {
+  const choice = $("trim").value;
+  $("trimHint").hidden = choice === "off";
+  $("trimHint").textContent =
+    choice === "smart"
+      ? "Also skips short, isolated sounds before or after a long pause. Check the first and last notes."
+      : "Removes silence at the start and end. Keeps pauses within the song.";
+};
+async function refreshModels() {
+  try {
+    const ready = await request("/api/models");
+    for (const option of document.querySelectorAll("#model option, #retryModel option")) {
+      option.dataset.label ||= option.textContent;
+      option.textContent = ready.includes(option.value)
+        ? option.dataset.label.split(" · ")[0] + " · Ready"
+        : option.dataset.label;
+    }
+  } catch {
+    // Model availability is a local hint. The export path checks again.
+  }
+}
 for (const [key, [label, light, dark, low]] of Object.entries(themes)) {
   const button = document.createElement("button");
   button.type = "button";
@@ -113,7 +279,7 @@ for (const [key, [label, light, dark, low]] of Object.entries(themes)) {
 function playButton() {
   const paused = video.paused;
   $("toggle").replaceChildren(icon(paused ? "play" : "pause"));
-  $("toggle").setAttribute("aria-label", paused ? "Αναπαραγωγή" : "Παύση");
+  $("toggle").setAttribute("aria-label", paused ? "Play" : "Pause");
 }
 function syncPlayer() {
   const duration = Number.isFinite(video.duration) ? video.duration : 0;
@@ -131,13 +297,13 @@ $("toggle").onclick = video.onclick = async () => {
   try {
     await video.play();
   } catch {
-    notice("Η αναπαραγωγή MP4 χρειάζεται browser με υποστήριξη H.264 και AAC.");
+    notice("Use a browser that supports H.264 and AAC to play this MP4.");
   }
 };
 $("sound").onclick = () => {
   video.muted = !video.muted;
   $("sound").replaceChildren(icon(video.muted ? "mute" : "volume"));
-  $("sound").setAttribute("aria-label", video.muted ? "Ήχος" : "Σίγαση");
+  $("sound").setAttribute("aria-label", video.muted ? "Unmute" : "Mute");
 };
 $("expand").onclick = async () => {
   try {
@@ -145,7 +311,7 @@ $("expand").onclick = async () => {
     else if (video.requestFullscreen) await video.requestFullscreen();
     else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
   } catch {
-    notice("Δεν υποστηρίζεται η πλήρης οθόνη.");
+    notice("Full screen is unavailable in this browser.");
   }
 };
 document.addEventListener("fullscreenchange", () => {
@@ -177,8 +343,8 @@ function sample() {
   video.pause();
   video.poster = "/poster.jpg";
   video.src = "/sample.mp4";
-  $("preview-title").textContent = "Προεπισκόπηση";
-  $("badge").textContent = "Δείγμα";
+  $("preview-title").textContent = "Preview";
+  $("badge").textContent = "Demo";
   $("badge").classList.remove("done");
   $("result").hidden = true;
   $("themeBox").hidden = false;
@@ -191,7 +357,7 @@ async function showProject(id) {
   video.removeAttribute("poster");
   video.src = base + "karaoke.mp4?v=" + Date.now();
   $("preview-title").textContent = data.title;
-  $("badge").textContent = "Έτοιμο";
+  $("badge").textContent = "Ready";
   $("badge").classList.add("done");
   $("result").hidden = false;
   $("themeBox").hidden = true;
@@ -205,14 +371,24 @@ async function showProject(id) {
   $("about").textContent = [
     languages[data.language],
     data.height + "p",
-    data.words.length + " λέξεις",
+    data.words.length + " words",
     themes[data.theme]?.[0],
   ]
     .filter(Boolean)
     .join("  ·  ");
   $("alignmentInfo").textContent = reportText(data.alignment);
+  $("trimInfo").hidden = !data.trim?.mode;
+  if (data.trim?.mode) {
+    $("trimInfo").textContent =
+      "Trimmed " +
+      data.trim.leading.toFixed(2) +
+      "s at the start and " +
+      data.trim.trailing.toFixed(2) +
+      "s at the end.";
+  }
+  refreshModels();
   $("alignmentInfo").hidden = !$("alignmentInfo").textContent;
-  $("savedPath").textContent = "Αποθήκευση · " + data.folder;
+  $("savedPath").textContent = "Saved to · " + data.folder;
   if (window.innerWidth <= 860) $("preview-title").scrollIntoView({ block: "start" });
 }
 function failure(error) {
@@ -239,6 +415,10 @@ async function poll(fromLoad = false) {
       busy(false);
       if (!fromLoad && project && project.id === status.id) {
         editing = false;
+        if (status.changes.recognition) {
+          pendingRecognition = status.changes.recognition;
+          refreshModels();
+        }
         showWords(status.changes.words, status.changes.alignment);
         $("editor").showModal();
       }
@@ -255,27 +435,34 @@ async function poll(fromLoad = false) {
 }
 $("create").onsubmit = async (event) => {
   event.preventDefault();
+  if (mode === "spotify" && !track) return findTrack();
+  const source = $(mode === "spotify" ? "trackVideo" : "url").value.trim();
+  const file = mode === "spotify" ? $("trackFile").files[0] : mode === "local" ? $("file").files[0] : null;
+  if (mode === "spotify" && !source && !file) {
+    $("chooseVideo").focus();
+    return notice("Choose a YouTube recording, paste a matching video link or select a local file.");
+  }
   const options = {
     language: mode === "demo" ? "auto" : $("lang").value,
     vocals: mode === "demo" ? 0 : Number($("vocals").value),
     model: $("model").value,
     height: Number($("height").value),
-    title: $("title").value.trim(),
+    title: $("title").value.trim() || trackName(),
     theme,
     denoise: $("denoise").checked,
+    trim: mode === "demo" ? "off" : $("trim").value,
   };
   notice();
   video.pause();
   busy(true);
-  progress(0, mode === "local" ? "Ανάγνωση αρχείου" : "Προετοιμασία");
+  progress(0, file ? "Reading file" : "Getting ready");
   try {
-    if (mode === "local") {
-      const file = $("file").files[0];
-      if (!file || file.size > 2 * 1024 ** 3) throw new Error("Επίλεξε ένα αρχείο έως 2 GB.");
+    if (file) {
+      if (!file.size || file.size > 2 * 1024 ** 3) throw new Error("Choose a non-empty file up to 2 GB.");
       await request("/api/local", { name: file.name, options, reference: selection }, file);
     } else
       await request("/api/new", {
-        source: $("url").value.trim(),
+        source,
         demo: mode === "demo",
         options,
         reference: mode === "demo" ? {} : selection,
@@ -289,16 +476,18 @@ $("cancel").onclick = async () => {
   try {
     $("cancel").disabled = true;
     await request("/api/cancel", {});
-    $("step").textContent = "Ακύρωση μετά το τρέχον βήμα…";
+    $("step").textContent = "Canceling after the current step…";
   } catch (error) {
     notice(error.message);
   }
 };
 $("reset").onclick = () => {
   $("create").reset();
+  resetTrack();
   selectionVersion = null;
   setSelection({});
   $("vocals").oninput();
+  $("trim").onchange();
   $("file").onchange();
   $("themes").firstElementChild.click();
   sourceSelection("youtube");
@@ -316,7 +505,7 @@ $("library").onclick = async () => {
     list.replaceChildren();
     if (rows.length === 0) {
       const hint = document.createElement("p");
-      hint.textContent = "Εδώ θα βρεις όσα βίντεο δημιουργήσεις. Για αρχή μπορείς να δοκιμάσεις το Δείγμα.";
+      hint.textContent = "Your exported videos will appear here. Try the demo to create your first project.";
       list.append(hint);
     }
     for (const row of rows) {
@@ -380,22 +569,22 @@ function rowFor(w) {
     row.dataset.timing = "edited";
     updateReport();
   };
-  const text = rowInput("text", "Λέξη", w.text, "text");
-  const start = rowInput("number", "Αρχή", w.start, "start");
-  const end = rowInput("number", "Τέλος", w.end, "end");
-  const line = rowInput("checkbox", "Αλλαγή γραμμής μετά τη λέξη", w.break_after, "line");
-  const play = rowButton("play", "Ακρόαση", async () => {
+  const text = rowInput("text", "Word", w.text, "text");
+  const start = rowInput("number", "Start", w.start, "start");
+  const end = rowInput("number", "End", w.end, "end");
+  const line = rowInput("checkbox", "Break the line after this word", w.break_after, "line");
+  const play = rowButton("play", "Play word", async () => {
     const offset = Number($("offset").value);
     guide.currentTime = Math.max(0, Number(start.value) + offset - 0.15);
     stopAt = Number(end.value) + offset + 0.15;
     try {
       await guide.play();
     } catch {
-      notice("Δεν είναι διαθέσιμη η ακρόαση.", "validation");
+      notice("Audio playback unavailable.", "validation");
     }
   });
-  const add = rowButton("plus", "Προσθήκη μετά", () => addAfter(row));
-  const remove = rowButton("close", "Αφαίρεση λέξης", () => {
+  const add = rowButton("plus", "Insert word after", () => addAfter(row));
+  const remove = rowButton("close", "Remove word", () => {
     row.remove();
     updateReport();
   });
@@ -455,16 +644,22 @@ function followVoice() {
 guide.onplay = guide.onseeked = followVoice;
 guide.onpause = () => {
   stopAt = null;
+  $("hearGap").textContent = "Listen";
   cancelAnimationFrame(highlightFrame);
 };
 $("editBtn").onclick = () => {
   if (!project) return;
+  gapDrafts.clear();
+  pendingRecognition = null;
+  $("retryBtn").hidden = !project.can_relisten;
   video.pause();
   notice("", "validation");
   $("offset").value = project.offset;
   $("editTitle").value = project.title;
   $("editTheme").value = project.theme;
-  $("listenLabel").textContent = project.guide ? "Ακρόαση αρχικής μίξης με τη φωνή" : "Ακρόαση μουσικής";
+  $("listenLabel").textContent = project.guide
+    ? "Listen to the original mix with vocals"
+    : "Listen to the backing track";
   guide.src = "/files/" + project.id + "/" + (project.guide ? "guide.m4a" : "music.flac");
   showWords(project.words, project.alignment);
   $("editor").showModal();
@@ -476,7 +671,7 @@ function editorWords() {
   let previous = 0;
   const offset = Number($("offset").value);
   if (!Number.isFinite(offset) || Math.abs(offset) > 60)
-    return notice("Η μετατόπιση πρέπει να είναι από −60 έως 60 δευτ.", "validation");
+    return notice("Set the offset between −60 and 60 seconds.", "validation");
   for (const row of $("words").children) {
     const start = row.querySelector(".start").valueAsNumber;
     const end = row.querySelector(".end").valueAsNumber;
@@ -485,9 +680,7 @@ function editorWords() {
       row.scrollIntoView({ block: "nearest" });
       row.querySelector(text ? ".start" : ".text").focus();
       return notice(
-        "Λέξη " +
-          (words.length + 1) +
-          " · Έλεγξε το κείμενο, τη διάρκεια και την επικάλυψη με την προηγούμενη λέξη.",
+        "Word " + (words.length + 1) + " · Check the text, duration and overlap with the previous word.",
         "validation",
       );
     }
@@ -500,7 +693,7 @@ function editorWords() {
     });
     previous = end;
   }
-  if (!words.length) return notice("Πρόσθεσε τουλάχιστον μία λέξη.", "validation");
+  if (!words.length) return notice("Add at least one word.", "validation");
   return words;
 }
 $("saveWords").onclick = async () => {
@@ -508,17 +701,21 @@ $("saveWords").onclick = async () => {
   if (!words) return;
   const changes = {
     words,
+    recognition: pendingRecognition,
     offset: Number($("offset").value),
     theme: $("editTheme").value,
     title: $("editTitle").value.trim(),
-    alignment: editorStats,
+    alignment: {
+      ...editorStats,
+      gaps: editorStats.gaps?.filter(([a, b]) => !words.some((w) => w.end > a && w.start < b)),
+    },
   };
   editing = true;
   $("editor").close();
   video.removeAttribute("src");
   video.load();
   busy(true);
-  progress(73, "Εφαρμογή διορθώσεων");
+  progress(73, "Applying edits");
   notice();
   try {
     await request("/api/revise", { id: project.id, changes });
@@ -534,15 +731,16 @@ let selection = {},
   correcting = false,
   editorStats = {};
 let estimateIndex = -1;
-const qualities = { word: "Ανά λέξη", line: "Ανά στίχο", plain: "Κείμενο" };
+const qualities = { word: "Word timing", line: "Line timing", plain: "Text" };
 function reportText(stats) {
   if (!stats) return "";
   const parts = [];
   if (stats.lrclib_id) parts.push("LRCLIB #" + stats.lrclib_id);
-  if (stats.total) parts.push("Αντιστοίχιση " + stats.matches + "/" + stats.total);
-  if (stats.timed) parts.push("Χρόνοι στίχων " + stats.timed);
-  if (stats.aligned) parts.push("Με τη φωνή " + stats.aligned);
-  if (stats.estimated) parts.push("Εκτιμήσεις " + stats.estimated);
+  if (stats.total) parts.push("Match " + stats.matches + "/" + stats.total);
+  if (stats.timed) parts.push("Timed " + stats.timed);
+  if (stats.aligned) parts.push("Aligned to vocals " + stats.aligned);
+  if (stats.estimated) parts.push("Estimated " + stats.estimated);
+  if (stats.gaps?.length) parts.push("Possible lyric gaps " + stats.gaps.length);
   if (stats.notice) parts.push(stats.notice);
   return parts.join("  ·  ");
 }
@@ -552,6 +750,7 @@ function updateReport() {
   $("report").textContent = reportText(editorStats);
   $("editorReport").hidden = !$("report").textContent;
   $("uncertain").hidden = !count;
+  $("reviewGap").hidden = !editorStats.gaps?.length;
 }
 function showWords(list, stats) {
   editorStats = { ...stats };
@@ -568,18 +767,62 @@ $("uncertain").onclick = () => {
   list[estimateIndex].scrollIntoView({ block: "center" });
   list[estimateIndex].querySelector(".start").focus();
 };
+const gapDrafts = new Map();
+function selectedGap() {
+  return editorStats.gaps[Number($("gapChoice").value)];
+}
+$("reviewGap").onclick = () => {
+  guide.pause();
+  notice("", "gapError");
+  $("gapChoice").replaceChildren(
+    ...editorStats.gaps.map(([a, b], i) => new Option(clock(a) + " – " + clock(b), i)),
+  );
+  $("gapChoice").onchange();
+  $("gapDialog").showModal();
+};
+function gapId() {
+  return project.id + "-" + selectedGap().join("-");
+}
+$("gapChoice").onchange = () => {
+  guide.pause();
+  $("gapWords").value = gapDrafts.get(gapId()) || "";
+  notice("", "gapError");
+};
+$("gapWords").oninput = () => {
+  gapDrafts.set(gapId(), $("gapWords").value);
+  notice("", "gapError");
+};
+$("gapDialog").onclose = () => guide.pause();
+$("hearGap").onclick = async () => {
+  if (!guide.paused) return guide.pause();
+  const [start, end] = selectedGap();
+  guide.currentTime = Math.max(0, start - 0.2);
+  stopAt = end + 0.2;
+  try {
+    await guide.play();
+    $("hearGap").textContent = "Stop";
+  } catch {
+    notice("Audio playback unavailable.", "gapError");
+  }
+};
+$("fillGap").onclick = () => {
+  const text = $("gapWords").value.trim();
+  if (!text) return notice("Enter the words you hear in this part.", "gapError");
+  $("gapDialog").close();
+  previewLyrics({ text }, undefined, selectedGap());
+};
 function setSelection(ref) {
   selection = ref;
   $("refStatus").textContent = ref.online
-    ? "Αυτόματα και online"
+    ? "Auto lookup"
     : ref.text
       ? ref.catalog_id
         ? "LRCLIB"
         : ref.partial
-          ? "Απόσπασμα"
-          : "Δικό μου κείμενο"
-      : "Από τη φωνή";
-  $("refAction").textContent = ref.online || ref.text ? "Αλλαγή" : "Προσθήκη ή αναζήτηση";
+          ? "Passage"
+          : "Your lyrics"
+      : "From vocals";
+  $("refAction").textContent = ref.online || ref.text ? "Change" : "Add or search";
 }
 function toggleSearch(enabled) {
   $("searchTab").setAttribute("aria-pressed", String(enabled));
@@ -589,7 +832,7 @@ function toggleSearch(enabled) {
   $("manualSearch").hidden = $("autoSearch").checked;
   $("autoInfo").hidden = !$("autoSearch").checked;
   $("useRef").hidden = enabled && !$("autoSearch").checked;
-  $("useRef").textContent = correcting ? "Αντιστοίχιση" : enabled ? "Ενεργοποίηση" : "Χρήση στίχων";
+  $("useRef").textContent = correcting ? "Match" : enabled ? "Enable" : "Use lyrics";
   notice("", "refError");
 }
 function setReferenceText(value, version = null) {
@@ -609,11 +852,12 @@ function openReference(isEditor) {
   $("clearRef").hidden = correcting;
   $("candidates").replaceChildren();
   $("refFile").value = "";
-  $("artist").value = "";
+  const spotifySong = !isEditor && mode === "spotify" && track;
+  $("artist").value = spotifySong ? track.artist : "";
   const name = isEditor
     ? $("editTitle").value
     : $("title").value || (mode === "local" ? $("file").files[0]?.name.replace(/\.[^.]*$/, "") : "");
-  $("query").value = name || "";
+  $("query").value = spotifySong ? track.title : name || "";
   const version = !correcting && ref.catalog_id && selectionVersion;
   setReferenceText(version ? version.text : ref.text || "", version || null);
   toggleSearch(Boolean(ref.online));
@@ -622,26 +866,64 @@ function openReference(isEditor) {
 let selectionVersion = null;
 $("referenceBtn").onclick = () => openReference(false);
 $("alignBtn").onclick = () => openReference(true);
+$("retryBtn").onclick = () => {
+  guide.pause();
+  const source = pendingRecognition || project;
+  for (const [from, to] of [
+    ["lang", "retryLang"],
+    ["model", "retryModel"],
+  ]) {
+    $(to).replaceChildren(...Array.from($(from).options, (o) => o.cloneNode(true)));
+  }
+  $("retryLang").value = source.language;
+  $("retryModel").value = source.model;
+  $("keepText").checked = Boolean(
+    editorStats.total || $("words").querySelector('.word-row:not([data-timing="asr"])'),
+  );
+  $("keepText").onchange();
+  $("retryDialog").showModal();
+};
+$("keepText").onchange = () => {
+  const keep = $("keepText").checked;
+  $("runRetry").textContent = keep ? "Preview new timing" : "Preview new lyrics";
+  $("retryHint").textContent = keep
+    ? "Kyma will match your current lyrics against the new transcription."
+    : "This replaces the words in the editor. Close the editor without exporting to return to the saved video.";
+};
+$("runRetry").onclick = () => {
+  const retry = { language: $("retryLang").value, model: $("retryModel").value };
+  $("retryDialog").close();
+  const ref = {};
+  if ($("keepText").checked) {
+    const words = editorWords();
+    if (!words) return;
+    ref.text = words
+      .map((w) => w.text + (w.break_after ? "\n" : " "))
+      .join("")
+      .trim();
+  }
+  previewLyrics(ref, retry);
+};
 $("pasteTab").onclick = () => toggleSearch(false);
 $("searchTab").onclick = () => toggleSearch(true);
 $("autoSearch").onchange = () => toggleSearch(true);
 $("refFile").onchange = async () => {
   const file = $("refFile").files[0];
   if (!file) return;
-  if (file.size > 500000) return notice("Το αρχείο είναι πολύ μεγάλο για ένα τραγούδι.", "refError");
+  if (file.size > 500000) return notice("This file is too large for one song.", "refError");
   const text = await file.text();
-  if (text.includes("\ufffd")) return notice("Αποθήκευσε το αρχείο σε UTF-8.", "refError");
+  if (text.includes("\ufffd")) return notice("Save the file as UTF-8.", "refError");
   setReferenceText(text);
 };
 $("refText").oninput = () => {
   if (selectedVersion && $("refText").value.trim() !== selectedVersion.text.trim()) {
-    $("sourceCredit").textContent = "Θα συγχρονιστεί το διορθωμένο κείμενο με τη φωνή.";
+    $("sourceCredit").textContent = "Kyma will align your edited text to the vocals.";
   }
 };
 $("lookup").onsubmit = async (event) => {
   event.preventDefault();
   $("searchBtn").disabled = true;
-  $("searchBtn").textContent = "Αναζήτηση…";
+  $("searchBtn").textContent = "Searching…";
   $("candidates").replaceChildren();
   notice("", "refError");
   try {
@@ -650,10 +932,10 @@ $("lookup").onsubmit = async (event) => {
       artist: $("artist").value.trim(),
     });
     if (!rows.length) {
-      notice("Δεν βρέθηκαν στίχοι. Δοκίμασε τον τίτλο χωρίς καλλιτέχνη ή επικόλλησε το κείμενο.", "refError");
+      notice("No lyrics found. Try the title without the artist or paste your lyrics.", "refError");
       return;
     }
-    const duration = correcting ? project.duration : null;
+    const duration = correcting ? project.duration : mode === "spotify" ? track?.duration : null;
     if (duration) rows.sort((a, b) => Math.abs(a.duration - duration) - Math.abs(b.duration - duration));
     for (const row of rows) {
       const button = document.createElement("button");
@@ -680,7 +962,7 @@ $("lookup").onsubmit = async (event) => {
     notice(error.message, "refError");
   } finally {
     $("searchBtn").disabled = false;
-    $("searchBtn").textContent = "Αναζήτηση";
+    $("searchBtn").textContent = "Search";
   }
 };
 $("clearRef").onclick = () => {
@@ -691,7 +973,7 @@ $("clearRef").onclick = () => {
 $("useRef").onclick = async () => {
   const online = !$("searchPanel").hidden && $("autoSearch").checked;
   const text = $("refText").value.trim();
-  if (!online && !text) return notice("Πρόσθεσε στίχους ή διάλεξε εκτέλεση.", "refError");
+  if (!online && !text) return notice("Add lyrics or choose a recording.", "refError");
   const chosen = selectedVersion && text === selectedVersion.text.trim() ? selectedVersion : null;
   const ref = online
     ? { online: true }
@@ -707,17 +989,29 @@ $("useRef").onclick = async () => {
     return;
   }
   $("referenceDialog").close();
-  const current = ref.partial ? editorWords() : undefined;
-  if (ref.partial && !current) return;
+  await previewLyrics(ref);
+};
+async function previewLyrics(ref, retry, gap) {
+  const preserve = ref.partial || gap;
+  const current = preserve ? editorWords() : undefined;
+  if (preserve && !current) return;
   $("editor").close();
   busy(true);
   editing = true;
-  progress(1, "Αντιστοίχιση στίχων");
+  progress(1, retry ? "Preparing saved vocals" : "Matching lyrics");
   try {
-    await request("/api/align", { id: project.id, reference: ref, current });
+    await request("/api/align", {
+      id: project.id,
+      reference: ref,
+      current,
+      retry,
+      gap,
+      previous: pendingRecognition,
+    });
     await poll();
   } catch (error) {
     failure(error);
   }
-};
+}
+refreshModels();
 poll(true);

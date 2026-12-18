@@ -65,7 +65,7 @@ def _parse_line(line: str, time: float | None, offset: float) -> list[Cue]:
         tokens = [w for w in clean_text(text).split() if key(w)]
         for index, word in enumerate(tokens):
             if len(word) > 160:
-                raise UserError("Έλεγξε τα κενά ανάμεσα στις λέξεις των στίχων.")
+                raise UserError("Check the spacing between lyrics.")
             if index == 0:
                 result.append(
                     Cue(word, start=a, end=b if len(tokens) == 1 else None, precision=precision)
@@ -80,13 +80,13 @@ def _parse_line(line: str, time: float | None, offset: float) -> list[Cue]:
 def parse(text: str) -> list[Cue]:
     """Accept UTF-8 lyric text, line LRC, repeated line tags and enhanced word LRC."""
     if not isinstance(text, str) or not text.strip():
-        raise UserError("Επικόλλησε τους στίχους του τραγουδιού.")
+        raise UserError("Paste your lyrics.")
     if len(text) > MAX_TEXT:
-        raise UserError("Οι στίχοι είναι υπερβολικά μεγάλοι για ένα τραγούδι.")
+        raise UserError("These lyrics are too long for one song.")
     text = text.lstrip("\ufeff")
     offset_tag = OFFSET.search(text)
     if offset_tag and len(offset_tag[1]) > 10:
-        raise UserError("Έλεγξε τη μετατόπιση στο αρχείο LRC.")
+        raise UserError("Check the offset in the LRC file.")
     offset = -int(offset_tag[1]) / 1000 if offset_tag else 0.0
     lines = []
     count = 0
@@ -108,10 +108,10 @@ def parse(text: str) -> list[Cue]:
             if cues:
                 count += len(cues)
                 if count > MAX_WORDS:
-                    raise UserError(f"Δώσε έως {MAX_WORDS} λέξεις ανά τραγούδι.")
+                    raise UserError(f"Use up to {MAX_WORDS} words per song.")
                 lines.append((cues[0].start, cues))
     if not lines:
-        raise UserError("Το κείμενο δεν περιέχει στίχους.")
+        raise UserError("No lyrics found in this text.")
     if all(t is not None for t, _ in lines):
         lines.sort(key=lambda pair: pair[0])
     return [cue for _, line in lines for cue in line]

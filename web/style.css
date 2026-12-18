@@ -409,6 +409,26 @@ input[type="range"]::-moz-range-thumb {
   font-size: 12px;
   color: var(--soft);
 }
+.trim-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+.trim-setting .select {
+  margin: 0;
+  height: 36px;
+  width: min(52%, 165px);
+}
+.trim-setting .select select {
+  font-size: 13px;
+  padding-left: 12px;
+}
+#trimHint,
+#trimInfo {
+  margin-top: 8px;
+}
 details {
   margin-top: 23px;
   border-top: 1px solid #ffffff16;
@@ -1139,6 +1159,7 @@ body:has(dialog[open]) {
 .lyric-link,
 .import,
 #alignBtn,
+#reviewGap,
 #uncertain {
   margin-left: auto;
   color: var(--gold);
@@ -1283,6 +1304,7 @@ textarea:focus {
   margin: 7px 0 0;
   gap: 4px;
 }
+#reviewGap,
 #uncertain {
   flex-shrink: 0;
   min-height: 26px;
@@ -1303,6 +1325,47 @@ textarea:focus {
 }
 #alignBtn svg {
   width: 16px;
+}
+.edit-top {
+  flex-wrap: wrap;
+  gap: 5px 16px;
+}
+#retryBtn {
+  font-size: 13px;
+  color: var(--gold);
+  min-height: 30px;
+}
+#listenLabel {
+  margin-right: auto;
+}
+#alignBtn {
+  margin-left: 0;
+}
+#retryDialog label {
+  display: block;
+  margin-top: 16px;
+}
+#retryHint {
+  margin: 10px 0 18px;
+}
+#runRetry {
+  width: 100%;
+}
+.gap-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 18px 0;
+}
+.gap-controls .select {
+  flex: 1;
+}
+#gapWords + .hint {
+  margin-top: 9px;
+}
+#fillGap {
+  width: 100%;
+  margin-top: 14px;
 }
 @media (min-width: 861px) and (max-height: 865px) {
   nav {
@@ -1383,4 +1446,176 @@ textarea:focus {
   color: #161320;
   border-color: var(--gold);
   font-weight: 680;
+}
+
+/* Spotify finds the song. Audio is selected separately. */
+#setup .segments [data-mode="spotify"][aria-pressed="true"] svg,
+.track-row > svg {
+  color: #49dc83;
+}
+#setup .segments button {
+  gap: 5px;
+  font-size: 13px;
+}
+#setup .segments svg {
+  width: 18px;
+  height: 18px;
+}
+#spotifyBox {
+  margin-bottom: 22px;
+}
+#spotifyBox .source {
+  margin-bottom: 8px;
+}
+#findTrack,
+.track-row button,
+#openSearch,
+#matches a {
+  color: var(--gold);
+}
+.track-row,
+.track-actions,
+#matches > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.track-row > svg {
+  width: 32px;
+  height: 32px;
+}
+.track-row span {
+  flex: 1;
+  min-width: 0;
+}
+.track-row strong,
+.track-row small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.track-row small {
+  color: var(--soft);
+}
+.track-actions {
+  margin: 10px 0;
+  gap: 8px;
+}
+.track-actions .secondary {
+  min-height: 42px;
+  padding: 8px 10px;
+  font-size: 13px;
+  flex: auto;
+  gap: 6px;
+}
+.track-actions .pickfile {
+  position: relative;
+}
+.track-actions .pickfile svg {
+  color: inherit;
+}
+.track-actions .pickfile:focus-within {
+  outline: 2px solid var(--gold);
+}
+#chooseVideo svg {
+  color: #ff5261;
+}
+#trackLinkBox {
+  height: 43px;
+}
+#trackLinkBox input {
+  font-size: 13px;
+}
+#matches {
+  max-height: 48vh;
+  overflow-y: auto;
+}
+#matches .candidate {
+  min-width: 0;
+  flex: 1;
+  border: none;
+  border-radius: 8px;
+}
+#matches a {
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 10px 6px;
+}
+#matches > div {
+  border-bottom: 1px solid var(--border);
+}
+#matchingTrack {
+  overflow-wrap: anywhere;
+  font-weight: 630;
+}
+#trackAudio,
+#modelHint,
+#recordings .hint {
+  margin: 8px 0 12px;
+}
+@media (max-width: 395px), (min-width: 861px) and (max-width: 1060px) {
+  #setup .segments button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  #setup .segments svg {
+    width: 16px;
+    height: 16px;
+  }
+  #setup .segments [data-mode="demo"] svg {
+    display: none;
+  }
+}
+@media (max-width: 342px) {
+  #setup .segments [data-mode="local"] svg {
+    display: none;
+  }
+  .track-actions .secondary {
+    font-size: 12px;
+  }
+}
+
+#openRecorder {
+  margin: -14px 0 15px;
+  color: var(--gold);
+}
+#inputPicker,
+.record-progress,
+#recordStatus {
+  margin: 18px 0;
+}
+.record-progress,
+.record-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#meter,
+#capture {
+  width: 100%;
+}
+#recordLight {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--soft);
+}
+#recordLight.live {
+  background: #ff6267;
+  box-shadow: 0 0 0 4px #ff626720;
+}
+#recordTime {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+#recorded a,
+#recorded .primary {
+  flex: 1;
+  text-align: center;
+}
+#again {
+  margin-top: 12px;
+}
+#recordError {
+  margin: 6px 0 12px;
 }

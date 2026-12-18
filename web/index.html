@@ -1,13 +1,14 @@
 <!doctype html>
-<html lang="el">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="kyma-token" content="__SECRET__" />
-    <title>Κύμα · Καραόκε</title>
+    <title>Kyma · Karaoke Studio</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/style.css" />
     <script defer src="/app.js"></script>
+    <script defer src="/recorder.js"></script>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" style="display: none" aria-hidden="true">
@@ -25,6 +26,13 @@
       </symbol>
       <symbol id="file-icon" viewBox="0 0 24 24">
         <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6M9 15h6m-3 3v-6" />
+      </symbol>
+      <symbol id="spotify-icon" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10.5" stroke="none" fill="currentColor" />
+        <path
+          stroke="#12151a"
+          d="M5.5 9c4.2-1.6 9-1.4 13 1m-12 2.4c3.7-1.1 7.3-1 10.7.9m-10 2.2a13 13 0 0 1 8.8.8"
+        />
       </symbol>
       <symbol id="music" viewBox="0 0 24 24">
         <path d="m9 17-.1-11 11-2v11M9 10l11-2" />
@@ -75,38 +83,99 @@
         <rect x="2.5" y="4" width="19" height="13" rx="2.5" />
         <path d="M12 17v3m-4 0h8" />
       </symbol>
+      <symbol id="microphone" viewBox="0 0 24 24">
+        <rect x="9" y="2" width="6" height="13" rx="3" />
+        <path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 7v3m-4 0h8" />
+      </symbol>
     </svg>
     <header>
       <nav>
         <div class="brand">
-          <img src="/icon.svg" alt="" width="42" height="40" /><b>Κύμα</b><span>karaoke</span>
+          <img src="/icon.svg" alt="" width="42" height="40" /><b>Kyma</b><span>karaoke</span>
         </div>
         <div class="nav-actions">
           <button class="plain" id="library">
-            <svg><use href="#folder" /></svg>Τα έργα μου
+            <svg><use href="#folder" /></svg>My projects
           </button>
-          <button class="plain" id="helpBtn" aria-label="Βοήθεια">
-            <svg><use href="#help" /></svg><span>Βοήθεια</span>
+          <button class="plain" id="helpBtn" aria-label="Help">
+            <svg><use href="#help" /></svg><span>Help</span>
           </button>
         </div>
       </nav>
     </header>
     <main>
       <section class="builder">
-        <h1>Νέο καραόκε</h1>
-        <p class="intro">Διάλεξε τραγούδι και φτιάξε βίντεο με συγχρονισμένους στίχους.</p>
+        <h1>New karaoke video</h1>
+        <p class="intro">Pick a song and follow the lyrics word by word.</p>
         <form id="create">
           <fieldset id="setup">
-            <div class="segments" role="group" aria-label="Πηγή τραγουδιού">
+            <div class="segments" role="group" aria-label="Song source">
               <button type="button" data-mode="youtube" aria-pressed="true">
                 <svg><use href="#yt" /></svg>YouTube
               </button>
+              <button type="button" data-mode="spotify" aria-pressed="false">
+                <svg><use href="#spotify-icon" /></svg>Spotify
+              </button>
               <button type="button" data-mode="local" aria-pressed="false">
-                <svg><use href="#file-icon" /></svg>Αρχείο
+                <svg><use href="#file-icon" /></svg>File
               </button>
               <button type="button" data-mode="demo" aria-pressed="false">
-                <svg><use href="#music" /></svg>Δείγμα
+                <svg><use href="#music" /></svg>Demo
               </button>
+            </div>
+            <div id="spotifyBox" hidden>
+              <div id="spotifyInput">
+                <div class="source">
+                  <svg><use href="#link" /></svg>
+                  <input
+                    id="spotifyUrl"
+                    type="text"
+                    inputmode="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-label="Spotify track link"
+                    placeholder="Paste a Spotify track link"
+                    maxlength="4096"
+                  />
+                  <button type="button" class="plain" id="findTrack">Find</button>
+                </div>
+                <p class="hint">
+                  No sign-in needed. Spotify provides song details. Choose a YouTube video or your own file
+                  for the audio.
+                </p>
+              </div>
+              <div id="spotifyResult" hidden>
+                <div class="track-row">
+                  <svg><use href="#spotify-icon" /></svg>
+                  <span><strong id="trackTitle"></strong><small id="trackArtist"></small></span>
+                  <button type="button" class="plain" id="changeTrack">Change</button>
+                </div>
+                <p class="hint" id="trackAudio" role="status">
+                  Choose a recording you have permission to use.
+                </p>
+                <div class="track-actions">
+                  <button type="button" class="secondary" id="chooseVideo">
+                    <svg><use href="#yt" /></svg>Find on YouTube
+                  </button>
+                  <label class="secondary pickfile">
+                    <svg><use href="#file-icon" /></svg>Use file
+                    <input type="file" id="trackFile" accept="audio/*,video/*,.webm,.flac,.mkv,.m4a,.opus" />
+                  </label>
+                </div>
+                <div class="source" id="trackLinkBox">
+                  <svg><use href="#link" /></svg>
+                  <input
+                    id="trackVideo"
+                    type="text"
+                    inputmode="url"
+                    aria-label="Matching YouTube link"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="Or paste a matching YouTube link"
+                    maxlength="4096"
+                  />
+                </div>
+              </div>
             </div>
             <div class="source" id="urlBox">
               <svg><use href="#link" /></svg>
@@ -114,8 +183,8 @@
                 id="url"
                 type="text"
                 inputmode="url"
-                placeholder="Επικόλλησε σύνδεσμο YouTube"
-                aria-label="Σύνδεσμος YouTube"
+                placeholder="Paste a YouTube link"
+                aria-label="YouTube link"
                 autocomplete="off"
                 spellcheck="false"
                 maxlength="4096"
@@ -123,47 +192,63 @@
               />
             </div>
             <label id="localBox" class="source pickfile" hidden>
-              <svg><use href="#upload" /></svg><span id="filename">Επίλεξε ή σύρε αρχείο ήχου ή βίντεο</span>
+              <svg><use href="#upload" /></svg
+              ><span id="filename">Choose or drop an audio or video file</span>
               <input id="file" type="file" accept="audio/*,video/*,.webm,.flac,.mkv,.m4a,.opus" />
             </label>
+            <button type="button" class="plain" id="openRecorder" hidden>
+              <svg><use href="#microphone" /></svg>Record from mic or line-in
+            </button>
             <div class="source demo-box" id="demoBox" hidden>
-              <svg><use href="#music" /></svg><span>Φώτα στο κύμα · 0:24</span>
+              <svg><use href="#music" /></svg><span>Waves of Light · 0:24</span>
             </div>
             <div id="audioSettings">
-              <label for="lang">Γλώσσα στίχων</label>
+              <label for="lang">Lyrics language</label>
               <div class="select with-icon">
                 <svg><use href="#globe" /></svg>
                 <select id="lang">
-                  <option value="auto">Αυτόματη αναγνώριση</option>
-                  <option value="el">Ελληνικά</option>
-                  <option value="es">Ισπανικά</option>
-                  <option value="en">Αγγλικά</option>
+                  <option value="auto">Auto-detect</option>
+                  <option value="el">Greek</option>
+                  <option value="es">Spanish</option>
+                  <option value="en">English</option>
                 </select>
                 <svg><use href="#down" /></svg>
               </div>
               <button type="button" class="lyrics-pick" id="referenceBtn">
                 <svg><use href="#music" /></svg>
-                <span><b>Στίχοι</b><small id="refStatus">Από τη φωνή</small></span>
-                <span class="lyric-link" id="refAction">Προσθήκη ή αναζήτηση</span>
+                <span><b>Lyrics</b><small id="refStatus">From vocals</small></span>
+                <span class="lyric-link" id="refAction">Add or search</span>
               </button>
               <div class="labelrow">
-                <label for="vocals">Ένταση φωνής</label><output id="voiceVal" for="vocals">0%</output>
+                <label for="vocals">Vocal level</label><output id="voiceVal" for="vocals">0%</output>
               </div>
               <input id="vocals" type="range" min="0" max="100" step="1" value="0" />
-              <div class="endpoints"><span>Μόνο μουσική</span><span>Αρχική μίξη</span></div>
+              <div class="endpoints"><span>Music only</span><span>Original mix</span></div>
+              <div class="trim-setting">
+                <label for="trim">Trim silence</label>
+                <div class="select">
+                  <select id="trim">
+                    <option value="off">Off</option>
+                    <option value="silence">Silence only</option>
+                    <option value="smart">Smart trim</option>
+                  </select>
+                  <svg><use href="#down" /></svg>
+                </div>
+              </div>
+              <p class="hint" id="trimHint" hidden></p>
             </div>
             <p id="demoNote" hidden>
-              Πρωτότυπη μουσική με έτοιμους στίχους στα ελληνικά, τα ισπανικά και τα αγγλικά. Παίζει χωρίς
-              λήψη μοντέλων.
+              Try an original instrumental with timed lyrics in Greek, Spanish and English. The demo needs no
+              AI models.
             </p>
             <details id="settings">
               <summary>
-                <svg><use href="#sliders" /></svg>Περισσότερες ρυθμίσεις<svg><use href="#down" /></svg>
+                <svg><use href="#sliders" /></svg>More settings<svg><use href="#down" /></svg>
               </summary>
               <div class="more">
-                <label for="title">Τίτλος βίντεο</label>
-                <input id="title" placeholder="Από το τραγούδι" type="text" maxlength="200" />
-                <label for="height">Ανάλυση</label>
+                <label for="title">Video title</label>
+                <input id="title" placeholder="Use the song title" type="text" maxlength="200" />
+                <label for="height">Resolution</label>
                 <div class="select">
                   <select id="height">
                     <option value="1080">Full HD · 1080p</option>
@@ -171,24 +256,27 @@
                   ><svg><use href="#down" /></svg>
                 </div>
                 <div id="asr">
-                  <label for="model">Μοντέλο αναγνώρισης</label>
+                  <label for="model">Recognition model</label>
                   <div class="select">
                     <select id="model">
-                      <option value="small">Small · Ισορροπημένο</option>
-                      <option value="large-v3-turbo">Large v3 Turbo · Μεγαλύτερη ακρίβεια</option>
-                      <option value="tiny">Tiny · Γρήγορη δοκιμή</option>
-                      <option value="medium">Medium · Μεγαλύτερο μοντέλο</option>
-                      <option value="large-v3">Large v3 · Απαιτεί περισσότερη μνήμη</option></select
+                      <option value="small">Small · Balanced · 486 MB</option>
+                      <option value="large-v3-turbo">Large v3 Turbo · 1.6 GB</option>
+                      <option value="large-v3">Large v3 · 3.1 GB</option>
+                      <option value="medium">Medium · 1.5 GB</option>
+                      <option value="base">Base · 148 MB</option>
+                      <option value="tiny">Tiny · Quick test · 78 MB</option></select
                     ><svg><use href="#down" /></svg>
                   </div>
-                  <label class="tick"
-                    ><input id="denoise" type="checkbox" />Διπλό πέρασμα διαχωρισμού φωνής</label
-                  >
+                  <p class="hint" id="modelHint">
+                    Each model downloads once. For fast vocals, set the language and add the lyrics in song
+                    order.
+                  </p>
+                  <label class="tick"><input id="denoise" type="checkbox" />Run vocal separation twice</label>
                 </div>
               </div>
             </details>
             <button class="primary" type="submit" id="generate">
-              <span>Δημιουργία καραόκε</span><svg><use href="#right" /></svg>
+              <span>Create karaoke</span><svg><use href="#right" /></svg>
             </button>
           </fieldset>
         </form>
@@ -196,13 +284,13 @@
         <div class="job" id="job" role="status" hidden>
           <div class="labelrow"><strong id="step"></strong><span id="percent"></span></div>
           <progress id="progress" max="100" value="0"></progress>
-          <button class="plain" id="cancel" type="button">Ακύρωση</button>
+          <button class="plain" id="cancel" type="button">Cancel</button>
         </div>
       </section>
       <section class="preview">
         <div class="preview-head">
-          <h2 id="preview-title">Προεπισκόπηση</h2>
-          <span id="badge">Δείγμα</span>
+          <h2 id="preview-title">Preview</h2>
+          <span id="badge">Demo</span>
         </div>
         <div class="player" id="player">
           <video
@@ -211,10 +299,10 @@
             src="/sample.mp4"
             preload="metadata"
             playsinline
-            aria-label="Βίντεο καραόκε"
+            aria-label="Karaoke video"
           ></video>
           <div class="player-bar">
-            <button id="toggle" aria-label="Αναπαραγωγή">
+            <button id="toggle" aria-label="Play">
               <svg><use href="#play" /></svg>
             </button>
             <time id="elapsed">0:00</time
@@ -225,209 +313,318 @@
               max="24"
               step="0.01"
               value="0"
-              aria-label="Θέση στο τραγούδι"
+              aria-label="Song position"
             /><time id="length">0:24</time>
-            <button id="sound" aria-label="Σίγαση">
+            <button id="sound" aria-label="Mute">
               <svg><use href="#volume" /></svg>
             </button>
-            <button id="expand" aria-label="Πλήρης οθόνη">
+            <button id="expand" aria-label="Full screen">
               <svg><use href="#full" /></svg>
             </button>
           </div>
         </div>
         <div id="themeBox">
           <div class="labelrow">
-            <h3>Φόντο εξαγωγής</h3>
-            <span id="themeName">Τυχαίο</span>
+            <h3>Video background</h3>
+            <span id="themeName">Random</span>
           </div>
-          <div class="swatches" id="themes" role="group" aria-label="Χρώμα φόντου"></div>
+          <div class="swatches" id="themes" role="group" aria-label="Background color"></div>
         </div>
         <div id="result" hidden>
           <div class="result-actions">
             <a id="download" class="primary" download
-              ><svg><use href="#save" /></svg>Λήψη MP4</a
+              ><svg><use href="#save" /></svg>Download MP4</a
             >
             <button class="secondary" id="editBtn">
-              <svg><use href="#edit" /></svg>Διόρθωση στίχων
+              <svg><use href="#edit" /></svg>Edit lyrics
             </button>
           </div>
           <div class="links">
-            <a id="flac" download>Μουσική FLAC</a><a id="lrc" download>Στίχοι LRC</a
-            ><a id="json" download>Χρόνοι JSON</a>
+            <a id="flac" download>Audio FLAC</a><a id="lrc" download>Lyrics LRC</a
+            ><a id="json" download>Timing JSON</a>
           </div>
           <p class="metadata" id="about"></p>
+          <p class="hint" id="trimInfo" hidden></p>
           <p id="alignmentInfo" class="match-note" hidden></p>
           <p class="path" id="savedPath"></p>
           <button id="reset" class="plain">
-            <svg><use href="#plus" /></svg>Νέο τραγούδι
+            <svg><use href="#plus" /></svg>New song
           </button>
         </div>
       </section>
     </main>
     <footer>
-      <span><i></i>Τοπική επεξεργασία</span><span>Τα έργα αποθηκεύονται στον φάκελο Videos.</span>
+      <span><i></i>Processed locally</span><span>Projects are saved in the Videos folder.</span>
     </footer>
+    <dialog id="recorder">
+      <div class="dialog-head">
+        <h2>Record audio</h2>
+        <button class="close" aria-label="Close">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <p class="hint">
+        Record your own performance or an authorized audio input. Only the input you choose is used. Your
+        recording stays on this computer.
+      </p>
+      <div id="inputPicker">
+        <label for="audioInput">Audio input</label>
+        <div class="select">
+          <select id="audioInput">
+            <option value="">Default microphone or line-in</option></select
+          ><svg><use href="#down" /></svg>
+        </div>
+      </div>
+      <div class="record-progress">
+        <span id="recordLight"></span>
+        <time id="recordTime">0:00</time>
+        <meter id="meter" min="0" max="1" value="0" aria-label="Input level"></meter>
+      </div>
+      <p class="hint" id="recordStatus" role="status"></p>
+      <div class="notice" role="alert" id="recordError" hidden></div>
+      <button class="primary" id="capture">Start recording</button>
+      <div id="recorded" hidden>
+        <audio id="take" controls></audio>
+        <div class="record-actions">
+          <a id="rawFlac" class="secondary" download>Save FLAC</a>
+          <button class="primary" id="useTake">Use recording</button>
+        </div>
+        <button class="plain" id="again">Record again</button>
+      </div>
+    </dialog>
+    <dialog id="recordings">
+      <div class="dialog-head">
+        <h2>Choose a YouTube recording</h2>
+        <button class="close" aria-label="Close">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <p id="matchingTrack"></p>
+      <p class="hint" id="matchStatus" role="status"></p>
+      <div id="matches"></div>
+      <a id="openSearch" target="_blank" rel="noopener noreferrer" hidden>Search on YouTube ↗</a>
+      <p class="hint">
+        Check the artist, version and duration. Use only recordings you have permission to download and adapt.
+      </p>
+    </dialog>
     <dialog id="helpDialog">
       <div class="dialog-head">
-        <h2>Πώς λειτουργεί</h2>
-        <button class="close" aria-label="Κλείσιμο">
+        <h2>How it works</h2>
+        <button class="close" aria-label="Close">
           <svg><use href="#close" /></svg>
         </button>
       </div>
       <div class="helptext">
-        <h3>1. Δώσε ένα τραγούδι</h3>
+        <h3>1. Pick a song</h3>
         <p>
-          Χρησιμοποίησε ένα βίντεο YouTube ή ένα αρχείο που έχεις δικαίωμα να επεξεργαστείς. Το «Δείγμα»
-          λειτουργεί χωρίς σύνδεση μετά την εγκατάσταση.
+          Choose a YouTube video or a file you have permission to use. A Spotify link finds the song details
+          so you can choose a matching YouTube recording or your own file. Try Demo for a quick test.
         </p>
-        <h3>2. Διάλεξε γλώσσα και μίξη</h3>
+        <h3>2. Choose the language and mix</h3>
         <p>
-          Η αυτόματη επιλογή βρίσκει την κύρια γλώσσα ανάμεσα σε ελληνικά, ισπανικά και αγγλικά. Στο 0%
-          αφαιρείται όσο γίνεται η φωνή. Στο 100% διατηρείται η αρχική μίξη.
+          Auto-detect picks the main language from Greek, Spanish and English. For fast vocals, choose the
+          language yourself. At 0% Kyma tries to remove the singer. At 100% you keep the original mix.
         </p>
-        <h3>Προσθήκη ή αναζήτηση στίχων</h3>
+        <h3>Trim silence</h3>
         <p>
-          Δώσε το κείμενο, ένα αρχείο TXT/LRC ή διάλεξε εκτέλεση από το LRCLIB. Η αναζήτηση στέλνει μόνο τον
-          τίτλο και τον καλλιτέχνη που έδωσες. Οι χρόνοι προσαρμόζονται στην ηχογράφησή σου. Για αλλαγή λίγων
-          λέξεων, βάλε και μερικές σωστές λέξεις γύρω τους και επίλεξε «Μόνο απόσπασμα».
+          Silence only removes quiet gaps at the beginning and end. Smart trim also skips short, isolated
+          sounds beyond a long pause. Choose Off to keep intentional sounds. Pauses inside the song stay in
+          place.
         </p>
-        <h3>3. Πάτησε «Δημιουργία καραόκε»</h3>
+        <h3>Add or search for lyrics</h3>
         <p>
-          Η πρώτη χρήση κατεβάζει μοντέλα περίπου 550 MB στις βασικές ρυθμίσεις. Η αναγνώριση και ο
-          διαχωρισμός γίνονται στον υπολογιστή σου. Η επεξεργασία μπορεί να πάρει αρκετά λεπτά.
+          Paste text, import a TXT or LRC file or pick a recording from LRCLIB. Include every chorus in order.
+          To correct one passage, include a few correct words on either side and select “Replace this passage
+          only”.
         </p>
-        <h3>4. Έλεγξε το αποτέλεσμα</h3>
+        <h3>3. Select Create karaoke</h3>
         <p>
-          Στη «Διόρθωση στίχων» θα βρεις τις λέξεις και τους χρόνους τους. Με τη νέα εξαγωγή ενημερώνεται το
-          βίντεο του έργου. Το αρχείο εισόδου μένει ανέπαφο.
+          The default settings download about 550 MB of models on first use. Your computer separates the
+          vocals and times the words. This may take several minutes.
+        </p>
+        <h3>4. Review the result</h3>
+        <p>
+          Open Edit lyrics to listen to individual words and correct their timing. Export again to update the
+          project video. Your input file stays intact.
         </p>
       </div>
     </dialog>
     <dialog id="libraryDialog">
       <div class="dialog-head">
-        <h2>Τα έργα μου</h2>
-        <button class="close" aria-label="Κλείσιμο">
+        <h2>My projects</h2>
+        <button class="close" aria-label="Close">
           <svg><use href="#close" /></svg>
         </button>
       </div>
       <div id="projectList"></div>
     </dialog>
+    <dialog id="retryDialog">
+      <div class="dialog-head">
+        <h2>Retry recognition</h2>
+        <button class="close" aria-label="Close">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <p class="hint">
+        Listen again using the saved vocal track. Your video stays unchanged until you export.
+      </p>
+      <label for="retryLang">Lyrics language</label>
+      <div class="select">
+        <select id="retryLang"></select
+        ><svg><use href="#down" /></svg>
+      </div>
+      <label for="retryModel">Recognition model</label>
+      <div class="select">
+        <select id="retryModel"></select
+        ><svg><use href="#down" /></svg>
+      </div>
+      <label class="tick"
+        ><input id="keepText" type="checkbox" />Keep my words and only update the timing</label
+      >
+      <p class="hint" id="retryHint"></p>
+      <button class="primary" id="runRetry">Preview new timing</button>
+    </dialog>
+    <dialog id="gapDialog" aria-labelledby="gapHeading">
+      <div class="dialog-head">
+        <h2 id="gapHeading">Check a gap</h2>
+        <button class="close" aria-label="Close">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <p class="hint">
+        Kyma heard sound here but found no words. Listen first. If this part is instrumental, leave it as it
+        is.
+      </p>
+      <div class="gap-controls">
+        <div class="select">
+          <select id="gapChoice" aria-label="Time in the song"></select>
+          <svg><use href="#down" /></svg>
+        </div>
+        <button id="hearGap" class="secondary">Listen</button>
+      </div>
+      <label for="gapWords">Missing lyrics for this part</label>
+      <textarea
+        id="gapWords"
+        rows="5"
+        maxlength="12000"
+        placeholder="Paste only the missing words, without timestamps."
+      ></textarea>
+      <p class="hint">Kyma will time these words inside the gap and keep the rest of your edits.</p>
+      <div class="notice" id="gapError" role="alert" hidden></div>
+      <button class="primary" id="fillGap">Preview timing</button>
+    </dialog>
     <dialog id="editor">
       <div class="dialog-head">
-        <h2>Διόρθωση στίχων</h2>
-        <button class="close" aria-label="Κλείσιμο">
+        <h2>Edit lyrics</h2>
+        <button class="close" aria-label="Close">
           <svg><use href="#close" /></svg>
         </button>
       </div>
       <div class="edit-top">
         <p id="listenLabel"></p>
+        <button class="plain" id="retryBtn" hidden>Retry recognition</button>
         <button class="plain" id="alignBtn">
-          <svg><use href="#music" /></svg>Προσθήκη ή αναζήτηση
+          <svg><use href="#music" /></svg>Add or search
         </button>
       </div>
       <audio id="guide" controls preload="metadata"></audio>
       <div class="edit-options">
-        <label>Τίτλος<input type="text" maxlength="200" id="editTitle" /></label>
-        <label>Φόντο<select id="editTheme"></select></label>
-        <label>Μετατόπιση (δ.)<input type="number" step="0.01" min="-60" max="60" id="offset" /></label>
+        <label>Title<input type="text" maxlength="200" id="editTitle" /></label>
+        <label>Background<select id="editTheme"></select></label>
+        <label>Offset (s)<input type="number" step="0.01" min="-60" max="60" id="offset" /></label>
       </div>
-      <p class="hint">
-        Πάτησε ▶ για ακρόαση της λέξης. Θετική μετατόπιση δείχνει όλους τους στίχους αργότερα.
-      </p>
+      <p class="hint">Select ▶ to hear a word. A positive offset shows all the lyrics later.</p>
       <div id="editorReport" hidden>
-        <span id="report"></span><button class="plain" id="uncertain">Επόμενη εκτίμηση</button>
+        <span id="report"></span>
+        <button class="plain" id="reviewGap" hidden>Check gaps</button>
+        <button class="plain" id="uncertain">Next estimate</button>
       </div>
       <div class="word-list">
         <div class="word-row columns">
-          <span></span><span>Λέξη</span><span>Αρχή (δ.)</span><span>Τέλος (δ.)</span
-          ><span title="Αλλαγή γραμμής">↵</span>
+          <span></span><span>Word</span><span>Start (s)</span><span>End (s)</span
+          ><span title="Line break">↵</span>
         </div>
         <div id="words"></div>
       </div>
       <div class="notice" id="validation" role="alert" hidden></div>
       <div class="editor-end">
         <button class="plain" id="addWord">
-          <svg><use href="#plus" /></svg>Λέξη</button
+          <svg><use href="#plus" /></svg>Word</button
         ><button class="primary" id="saveWords">
-          Νέα εξαγωγή MP4<svg><use href="#right" /></svg>
+          Export MP4 again<svg><use href="#right" /></svg>
         </button>
       </div>
     </dialog>
     <dialog id="referenceDialog">
       <div class="dialog-head">
-        <h2>Στίχοι τραγουδιού</h2>
-        <button class="close" aria-label="Κλείσιμο">
+        <h2>Song lyrics</h2>
+        <button class="close" aria-label="Close">
           <svg><use href="#close" /></svg>
         </button>
       </div>
-      <div class="segments" role="group" aria-label="Εισαγωγή στίχων">
+      <div class="segments" role="group" aria-label="Lyrics source">
         <button id="pasteTab" aria-pressed="true">
-          <svg><use href="#edit" /></svg>Κείμενο
+          <svg><use href="#edit" /></svg>Text
         </button>
         <button id="searchTab" aria-pressed="false">
-          <svg><use href="#globe" /></svg>Αναζήτηση online
+          <svg><use href="#globe" /></svg>Search online
         </button>
       </div>
       <div id="pastePanel">
         <div class="text-tools">
-          <label for="refText">Ένας στίχος ανά γραμμή</label
+          <label for="refText">One line per lyric</label
           ><label class="import"
-            >Άνοιγμα TXT ή LRC<input type="file" id="refFile" accept=".txt,.lrc,text/plain"
+            >Open TXT or LRC<input type="file" id="refFile" accept=".txt,.lrc,text/plain"
           /></label>
         </div>
         <textarea
           id="refText"
           rows="8"
           maxlength="120000"
-          placeholder="Επικόλλησε εδώ τους στίχους, μαζί με τα ρεφρέν. Δεν χρειάζεται να βάλεις χρόνους."
+          placeholder="Paste the lyrics in order, repeating each chorus. No timestamps needed."
         ></textarea>
         <p id="sourceCredit" class="hint" hidden></p>
-        <label class="tick"
-          ><input type="checkbox" id="fragment" />Μόνο απόσπασμα · κράτησε τις υπόλοιπες λέξεις</label
-        >
+        <label class="tick"><input type="checkbox" id="fragment" />Replace this passage only</label>
         <p class="hint">
-          Το Κύμα αντιστοιχίζει το κείμενο στη φωνή και εκτιμά τους χρόνους που λείπουν. Για απόσπασμα, βάλε
-          και λίγες σωστές λέξεις στην αρχή και στο τέλος.
+          Kyma matches your text to the vocals and estimates missing times. For a short correction, include a
+          few correct words at the beginning and end.
         </p>
       </div>
       <div id="searchPanel" hidden>
         <label class="tick"
-          ><input type="checkbox" id="autoSearch" />Αυτόματη αναζήτηση με τον τίτλο του τραγουδιού</label
+          ><input type="checkbox" id="autoSearch" />Automatically search by song title</label
         >
         <div id="manualSearch">
           <form id="lookup">
             <input
               id="query"
               type="text"
-              aria-label="Τίτλος τραγουδιού"
+              aria-label="Song title"
               required
               maxlength="240"
-              placeholder="Τίτλος τραγουδιού"
+              placeholder="Song title"
             />
             <input
               id="artist"
               type="text"
-              aria-label="Καλλιτέχνης"
+              aria-label="Artist"
               maxlength="160"
-              placeholder="Καλλιτέχνης, αν τον ξέρεις"
+              placeholder="Artist (optional)"
             />
-            <button id="searchBtn" class="secondary">Αναζήτηση</button>
+            <button id="searchBtn" class="secondary">Search</button>
           </form>
-          <p class="hint" id="searchHelp">Διάλεξε την εκτέλεση που ταιριάζει στον τίτλο και τη διάρκεια.</p>
+          <p class="hint" id="searchHelp">Choose the recording with the closest title and duration.</p>
           <div id="candidates"></div>
         </div>
-        <p id="autoInfo" class="hint" hidden>
-          Αν δεν βρεθεί αρκετά κοντινή εκτέλεση, παραμένουν οι στίχοι από τη φωνή.
-        </p>
+        <p id="autoInfo" class="hint" hidden>If no close match turns up, Kyma keeps the words it heard.</p>
         <p class="privacy">
-          Στο LRCLIB στέλνονται μόνο στοιχεία αναζήτησης, όπως τίτλος και καλλιτέχνης. Ο ήχος μένει στον
-          υπολογιστή σου.
+          LRCLIB receives your search terms, such as the title and artist. Your audio stays on your computer.
         </p>
       </div>
       <div class="notice" id="refError" hidden role="alert"></div>
       <div class="editor-end">
-        <button class="plain" id="clearRef">Από τη φωνή</button
-        ><button class="primary" id="useRef">Χρήση στίχων</button>
+        <button class="plain" id="clearRef">From vocals</button
+        ><button class="primary" id="useRef">Use lyrics</button>
       </div>
     </dialog>
   </body>

@@ -64,7 +64,7 @@ def refine(
     for number, (a, b) in enumerate(groups, 1):
         progress(
             0.08 + 0.9 * (number - 1) / len(groups),
-            f"Έλεγχος λέξεων με τη φωνή · {number}/{len(groups)}",
+            f"Checking words against the vocal track · {number}/{len(groups)}",
         )
         lo = max(0, round((initial[a].start - 0.55) * SR))
         hi = min(len(audio), round((initial[b - 1].end + 0.75) * SR), lo + 29 * SR)

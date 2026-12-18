@@ -55,7 +55,7 @@ def youtube_url(value: str) -> str:
         elif len(route) == 2 and route[0] in {"shorts", "embed", "v", "live"}:
             video = route[1]
     if not re.fullmatch(r"[a-zA-Z0-9_-]{11}", video):
-        raise UserError("Βάλε σύνδεσμο για ένα συγκεκριμένο βίντεο YouTube.")
+        raise UserError("Paste a link to a single YouTube video.")
     return "https://www.youtube.com/watch?v=" + video
 
 
@@ -63,22 +63,24 @@ def download(url: str, temp: Path, progress: Progress) -> tuple[Path, str]:
     import yt_dlp
 
     url = youtube_url(url)
-    progress(2, "Σύνδεση με το YouTube")
+    progress(2, "Connecting to YouTube")
     deno = shutil.which(
         "deno", path=os.pathsep.join((str(Path(sys.executable).parent), os.environ.get("PATH", "")))
     )
     if not deno:
-        raise UserError("Λείπει το Deno. Τρέξε ξανά την εγκατάσταση του προγράμματος.")
+        raise UserError(
+            "Deno is missing. Restore your portable folder or update the source dependencies."
+        )
 
     def report(info):
         total = info.get("total_bytes") or info.get("total_bytes_estimate")
         if total:
             p = min(1, info.get("downloaded_bytes", 0) / total)
-            progress(2 + 8 * p, f"Λήψη ήχου · {round(p * 100)}%")
+            progress(2 + 8 * p, f"Downloading audio · {round(p * 100)}%")
 
     def only_recordings(info, *, incomplete=False):
         if info.get("is_live") or info.get("live_status") == "is_upcoming":
-            return "Χρειάζεται ολοκληρωμένο βίντεο."
+            return "Choose a recorded video. Live streams are unsupported."
         return None
 
     options = {
@@ -101,16 +103,16 @@ def download(url: str, temp: Path, progress: Progress) -> tuple[Path, str]:
         with yt_dlp.YoutubeDL(options) as client:
             info = client.extract_info(url, download=True)
             if not info or info.get("_type") == "playlist":
-                raise UserError("Χρειάζεται ένα ολοκληρωμένο βίντεο.")
+                raise UserError("Choose a single recorded video.")
             path = Path(client.prepare_filename(info))
     except yt_dlp.utils.YoutubeDLError as error:
         detail = str(error).splitlines()[0][:240]
         raise UserError(
-            "Η λήψη από το YouTube απέτυχε. Έλεγξε τον σύνδεσμο και τη σύνδεση, "
-            "ενημέρωσε το yt-dlp ή επίλεξε το τοπικό αρχείο σου.\n" + detail
+            "Could not download from YouTube. Check the link and your connection, "
+            "update yt-dlp or choose a local file.\n" + detail
         ) from error
     if not path.is_file() or path.parent.resolve() != temp.resolve():
-        raise UserError("Η λήψη δεν παρήγαγε αρχείο ήχου.")
+        raise UserError("The download did not produce an audio file.")
     return path, clean_text(info.get("title") or "Karaoke")[:200]
 
 
@@ -121,7 +123,9 @@ def ffmpeg() -> str:
     try:
         return imageio_ffmpeg.get_ffmpeg_exe()
     except RuntimeError as error:
-        raise UserError("Λείπει το FFmpeg. Εγκατάστησε το imageio-ffmpeg.") from error
+        raise UserError(
+            "FFmpeg is missing. Restore the portable folder or install imageio-ffmpeg."
+        ) from error
 
 
 def command(*args: object) -> list[str]:
@@ -132,7 +136,7 @@ def convert(*args: object) -> bytes:
     result = subprocess.run(command(*args), capture_output=True, check=False)
     if result.returncode:
         reason = result.stderr.decode("utf-8", "replace").strip()
-        raise UserError("Το FFmpeg δεν μπόρεσε να επεξεργαστεί τον ήχο.\n" + reason[-500:])
+        raise UserError("FFmpeg could not process the audio.\n" + reason[-500:])
     return result.stdout
 
 
@@ -157,8 +161,54 @@ def audio_input(path: Path) -> list[str]:
 def decode(source: Path, raw: Path) -> np.memmap:
     convert(*audio_input(source), "-ac", 2, "-ar", RATE, "-f", "f32le", raw)
     if raw.stat().st_size < 8 * RATE // 4:
-        raise UserError("Δεν βρέθηκε αρκετός ήχος στο αρχείο.")
+        raise UserError("This file has too little audio.")
     return np.memmap(raw, mode="r", dtype="<f4").reshape(-1, 2)
+
+
+def trim_bounds(mix: np.ndarray, *, smart: bool = False) -> tuple[int, int]:
+    """Return one continuous slice of the original mix, before vocal separation.
+
+    Check both channels independently in 20 ms frames. Keep 250 ms of breathing
+    room, including a recording that starts or fades out very quietly.
+    """
+    frame = RATE // 50
+    block = frame * 500
+    if len(mix) < RATE:
+        return 0, len(mix)
+    levels = []
+    for pos in range(0, len(mix), block):
+        samples = mix[pos : pos + block]
+        if len(samples) % frame:
+            samples = np.pad(samples, ((0, -len(samples) % frame), (0, 0)))
+        # Bound temporary allocations even for a long WAV.
+        square = np.square(samples.reshape(-1, frame, 2))
+        levels.append(np.sqrt(square.mean(axis=1).max(axis=1)))
+    rms = np.concatenate(levels)
+    if not np.isfinite(rms).all():
+        raise UserError("The audio contains invalid samples.")
+    reference = max(float(np.percentile(rms, 95)), float(rms.max()) * 0.12)
+    threshold = min(10 ** (-52 / 20), reference * 0.012)
+    active = np.flatnonzero(rms > threshold)
+    if len(active) < 3:
+        return 0, len(mix)
+    if smart:
+        # Ignore only sparse sounds on the far side of a long silent gap.
+        # A late note or count-in might be intentional, so this is a separate opt-in.
+        gaps = np.flatnonzero(np.diff(active) - 1 >= 125)
+        first, last = 0, len(active) - 1
+        for i in gaps:
+            if i + 1 <= 60 and active[i + 1] - active[0] <= 750:
+                first = i + 1
+            if len(active) - i - 1 <= 60 and active[-1] - active[i] <= 750:
+                last = min(last, i)
+        if last - first >= 250:
+            active = active[first : last + 1]
+    start = int(active[0]) * frame
+    end = (int(active[-1]) + 1) * frame
+    guard, minimum = RATE // 4, round(RATE * 0.75)
+    left = start - guard if start >= minimum else 0
+    right = end + guard if len(mix) - end >= minimum else len(mix)
+    return left, right
 
 
 def raw_args(path: Path) -> list[str]:
@@ -191,7 +241,7 @@ def envelope(path: Path, bars: int) -> tuple[float, list[float]]:
     data = convert(*audio_input(path), "-ar", 8000, "-ac", 2, "-f", "f32le", "pipe:1")
     signal = np.frombuffer(data, dtype="<f4").reshape(-1, 2)
     if not len(signal):
-        raise UserError("Το αρχείο μουσικής είναι κενό.")
+        raise UserError("The music file is empty.")
     rms = np.array(
         [np.sqrt(np.mean(chunk**2)) if len(chunk) else 0 for chunk in np.array_split(signal, bars)]
     )
@@ -248,7 +298,7 @@ def encode(
         "-1",
         "video.mp4",
     )
-    progress(75, f"Δημιουργία βίντεο · {height}p")
+    progress(75, f"Rendering video · {height}p")
     with tempfile.TemporaryFile() as log:
         proc = subprocess.Popen(args, cwd=temp, stdout=subprocess.PIPE, stderr=log)
         try:
@@ -257,11 +307,11 @@ def encode(
                     us = line.split(b"=", 1)[1].strip()
                     if us.isdigit():
                         ratio = min(1.0, int(us) / 1e6 / duration)
-                        progress(75 + 24 * ratio, f"Εξαγωγή MP4 · {ratio:.0%}")
+                        progress(75 + 24 * ratio, f"Exporting MP4 · {ratio:.0%}")
             if proc.wait():
                 log.seek(0)
                 raise UserError(
-                    "Η εξαγωγή απέτυχε. Το FFmpeg πρέπει να διαθέτει libass και libx264.\n"
+                    "Export failed. FFmpeg needs libass and libx264.\n"
                     + log.read().decode("utf-8", "replace")[-600:]
                 )
         finally:

@@ -8,3 +8,5 @@
 *.ttf binary
 *.woff2 binary
 *.jpg binary
+*.ico binary
+*.lock text eol=lf

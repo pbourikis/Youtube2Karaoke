@@ -41,7 +41,7 @@ def match(cues: list[Cue], heard: list[Word], partial: bool = False) -> Match:
     if not n or not m:
         return Match({}, 0, m)
     if n * m > 20_000_000:
-        raise UserError("Χώρισε την ηχογράφηση σε μικρότερα τραγούδια.")
+        raise UserError("Split this recording into shorter songs.")
     a = [key(w.text) for w in cues]
     b = [key(w.text) for w in heard]
     sim = process.cdist(a, b, scorer=fuzz.ratio, dtype=np.uint8)
@@ -81,8 +81,8 @@ def match(cues: list[Cue], heard: list[Word], partial: bool = False) -> Match:
                 pairs[i] = j
     if partial and len(pairs) < min(2, n):
         raise UserError(
-            "Δεν εντοπίστηκε το απόσπασμα. Πρόσθεσε λίγες σωστές λέξεις "
-            "πριν και μετά ή δώσε ολόκληρο το τραγούδι."
+            "Could not locate that passage. Include a few correct words "
+            "before and after the change or paste the entire song."
         )
     return Match(dict(sorted(pairs.items())), j if partial else 0, after)
 
@@ -126,12 +126,14 @@ class VocalClock:
         return points
 
 
-def estimate_shift(cues: list[Cue], heard: list[Word], pairs: dict[int, int]) -> float:
+def estimate_shift(
+    cues: list[Cue], heard: list[Word], pairs: dict[int, int], fallback: float = 0
+) -> float:
     offsets = [
         heard[j].start - cues[i].start for i, j in pairs.items() if cues[i].start is not None
     ]
     if len(offsets) < 2:
-        return 0.0
+        return fallback
     middle = float(np.median(offsets))
     deviations = np.abs(np.asarray(offsets) - middle)
     if np.median(deviations) > 1.25 or abs(middle) < 0.16:
@@ -173,7 +175,7 @@ def _fit(
 ) -> list[Word]:
     n = len(cues)
     if right - left < n / 30:
-        raise UserError("Πάρα πολλές λέξεις για τη διάρκεια του ήχου. Έλεγξε τους στίχους.")
+        raise UserError("Too many words for the length of this recording. Check the lyrics.")
     minimum = min(0.065, 0.8 * (right - left) / n)
     influence = {"timed": 35, "matched": 25, "aligned": 9, "estimated": 1}
     weights = [influence[k] for k in kinds]
@@ -201,12 +203,15 @@ def sync(
     audio: np.ndarray | None = None,
     partial: bool = False,
     refine: Refiner | None = None,
+    trimmed_start: float = 0,
 ) -> tuple[list[Word], dict]:
     cues = parse(text)
     if partial and not heard:
-        raise UserError("Χωρίς αναγνώριση χρειάζονται οι πλήρεις στίχοι.")
+        raise UserError("Paste the full lyrics when no words were recognized.")
     matches = match(cues, heard, partial)
-    shift = estimate_shift(cues, heard, matches.pairs)
+    shift = estimate_shift(
+        cues, heard, matches.pairs, -trimmed_start if any(c.start is not None for c in cues) else 0
+    )
     clock = VocalClock(audio, duration)
     n = len(cues)
     left, right = 0.0, duration

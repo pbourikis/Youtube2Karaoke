@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
-LANGUAGES = {"el": "Ελληνικά", "es": "Ισπανικά", "en": "Αγγλικά"}
+LANGUAGES = {"el": "Greek", "es": "Spanish", "en": "English"}
 MODELS = ("small", "large-v3-turbo", "medium", "tiny", "base", "large-v3")
 # Every palette has a dark centre, two complementary light sources and a bright accent.
 THEMES = {
@@ -33,7 +33,7 @@ class UserError(Exception):
 def clean_text(value: str) -> str:
     """Normalise accents and remove line breaks and invisible directional controls."""
     if not isinstance(value, str):
-        raise UserError("Το κείμενο πρέπει να είναι έγκυρο UTF-8.")
+        raise UserError("Enter valid UTF-8 text.")
     value = unicodedata.normalize("NFC", value)
     return " ".join("".join(c for c in value if c.isprintable() or c.isspace()).split())
 
@@ -55,14 +55,14 @@ def project_folder(parent: Path, title: str) -> Path:
         except FileExistsError:
             continue
         return candidate
-    raise UserError("Διάλεξε άλλο όνομα ή άλλο φάκελο αποθήκευσης.")
+    raise UserError("Choose a different title or output folder.")
 
 
 def choose_theme(key: str) -> str:
     if key == "random":
         return secrets.choice(tuple(THEMES))
     if key not in THEMES:
-        raise UserError("Άγνωστο χρώμα φόντου.")
+        raise UserError("Unknown background color.")
     return key
 
 
@@ -81,21 +81,24 @@ class Options:
     offset: float = 0.0
     device: str = "cpu"
     denoise: bool = False
+    trim: str = "off"
 
     def __post_init__(self):
         if self.language not in ("auto", *LANGUAGES):
-            raise UserError("Επίλεξε αυτόματη αναγνώριση, ελληνικά, ισπανικά ή αγγλικά.")
+            raise UserError("Choose Auto-detect, Greek, Spanish or English.")
         if self.model not in MODELS:
-            raise UserError("Άγνωστο μοντέλο αναγνώρισης.")
+            raise UserError("Unknown recognition model.")
         if self.theme not in ("random", *THEMES):
-            raise UserError("Άγνωστο φόντο.")
+            raise UserError("Unknown background.")
         if self.height not in (720, 1080):
-            raise UserError("Η ανάλυση πρέπει να είναι 720p ή 1080p.")
+            raise UserError("Choose 720p or 1080p.")
+        if self.trim not in ("off", "silence", "smart"):
+            raise UserError("Choose Off, Silence only or Smart trim.")
         if type(self.vocals) is not int or not 0 <= self.vocals <= 100:
-            raise UserError("Η φωνή παίρνει τιμές από 0 έως 100%.")
+            raise UserError("Choose a vocal level between 0 and 100%.")
         if not -60 <= self.offset <= 60:
-            raise UserError("Η μετατόπιση πρέπει να είναι από −60 έως 60 δευτερόλεπτα.")
+            raise UserError("Set the offset between −60 and 60 seconds.")
         if self.device not in ("cpu", "cuda"):
-            raise UserError("Η συσκευή πρέπει να είναι cpu ή cuda.")
+            raise UserError("Choose cpu or cuda.")
         if not isinstance(self.title, str) or len(self.title) > 200:
-            raise UserError("Χρησιμοποίησε τίτλο έως 200 χαρακτήρες.")
+            raise UserError("Use up to 200 characters for the title.")

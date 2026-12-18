@@ -101,7 +101,7 @@ def _candidate(row: dict) -> dict | None:
 def search(query: str, artist: str = "") -> list[dict]:
     q, by = clean_text(query), clean_text(artist)
     if not q or len(q) > 240 or len(by) > 160:
-        raise UserError("Γράψε τον τίτλο του τραγουδιού για αναζήτηση.")
+        raise UserError("Enter the song title to search.")
     params = {"track_name": q, "artist_name": by} if by else {"q": q}
     try:
         response = requests.get(
@@ -112,16 +112,16 @@ def search(query: str, artist: str = "") -> list[dict]:
             allow_redirects=False,
         )
         if response.status_code == 429:
-            raise UserError("Πολλές αναζητήσεις στο LRCLIB. Δοκίμασε αργότερα ή βάλε το κείμενο.")
+            raise UserError("LRCLIB is limiting requests. Try again later or paste your lyrics.")
         response.raise_for_status()
         if len(response.content) > 8_000_000:
-            raise UserError("Η απάντηση του LRCLIB είναι πολύ μεγάλη. Δώσε και καλλιτέχνη.")
+            raise UserError("Too many results from LRCLIB. Add the artist name.")
         rows = response.json()
         if not isinstance(rows, list):
             raise TypeError("Invalid catalogue response")
     except (requests.RequestException, ValueError, TypeError) as error:
         raise UserError(
-            "Δεν ήταν δυνατή η αναζήτηση στο LRCLIB. Έλεγξε τη σύνδεση ή επικόλλησε τους στίχους."
+            "Could not reach LRCLIB. Check your connection or paste your lyrics."
         ) from error
     candidates = []
     for row in rows[:20]:
