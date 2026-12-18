@@ -67,6 +67,9 @@ def parser() -> argparse.ArgumentParser:
     reference = p.add_mutually_exclusive_group()
     reference.add_argument("--lyrics", type=Path, help="Lyrics as TXT, LRC or a timed JSON file")
     reference.add_argument(
+        "--lyrics-url", help="Import lyrics from a public HTTPS page, TXT or LRC link"
+    )
+    reference.add_argument(
         "--online", action="store_true", help="Look up lyrics by song title on LRCLIB"
     )
     p.add_argument(
@@ -133,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     if (args.web or args.demo or args.project) and (args.source or args.audio):
         p.error("Choose one input at a time.")
-    if args.web and (args.lyrics or args.online):
+    if args.web and (args.lyrics or args.lyrics_url or args.online):
         p.error("Add lyrics inside the studio when using --web.")
     if args.relisten and not args.project:
         p.error("Use --relisten with --project.")
@@ -141,8 +144,12 @@ def main(argv: list[str] | None = None) -> int:
         p.error("Use --audio with a Spotify track link.")
     if args.trim and (args.web or args.demo or args.project):
         p.error("Use a trim flag with a new song. In the studio, choose Trim silence.")
-    if args.partial and (not args.lyrics or args.lyrics.suffix.lower() == ".json"):
-        p.error("Provide a passage with --lyrics verse.txt or --lyrics verse.lrc.")
+    if (
+        args.partial
+        and not args.lyrics_url
+        and (not args.lyrics or args.lyrics.suffix.lower() == ".json")
+    ):
+        p.error("Provide a passage with --lyrics verse.txt, --lyrics verse.lrc or --lyrics-url.")
     if args.web:
         from studio.webapp import serve
 
@@ -157,10 +164,16 @@ def main(argv: list[str] | None = None) -> int:
     if lyrics_file and lyrics_file.suffix.lower() != ".json":
         reference = Reference.from_file(lyrics_file, partial=args.partial)
         lyrics_file = None
-    if args.demo and (lyrics_file or args.online):
+    if args.demo and (lyrics_file or args.lyrics_url or args.online):
         p.error("The demo accepts TXT or LRC lyrics only.")
     if args.relisten and (lyrics_file or args.partial):
-        p.error("Use --relisten with --project and optional complete TXT or LRC lyrics.")
+        p.error("Use --relisten with --project and optional complete lyrics.")
+    if args.lyrics_url is not None:
+        from studio.lyric_url import import_url
+
+        result = import_url(args.lyrics_url)
+        print(f"Imported {result['lines']} lines · {result['words']} words from {result['host']}")
+        reference = Reference(result["text"], partial=args.partial)
 
     if args.project:
         folder = args.project.expanduser()
@@ -228,6 +241,8 @@ def main(argv: list[str] | None = None) -> int:
             f"Matched · {stats['matches']}/{stats['total']} words, "
             f"{stats.get('estimated', 0)} timings to review"
         )
+    if stats.get("repeats"):
+        print("Repeats matched · " + ", ".join(f"{n} of {r}" for n, r in stats["repeats"]))
     if stats.get("notice"):
         print(stats["notice"])
     if stats.get("gaps"):

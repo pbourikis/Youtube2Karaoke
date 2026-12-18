@@ -90,6 +90,24 @@ class WebTests(unittest.TestCase):
         self.assertEqual(json.loads(body), [])
         search.assert_called_once_with("Κύμα", "Μουσική")
 
+    @patch("studio.webapp.import_url")
+    def test_lyrics_page_is_explicit_and_needs_the_local_token(self, fetch):
+        link = "https://lyrics.example/a-song"
+        payload = json.dumps({"url": link}).encode()
+        self.call("GET", "/")
+        self.assertEqual(self.call("POST", "/api/lyrics-url", payload)[0], 403)
+        fetch.assert_not_called()
+        fetch.return_value = {
+            "text": "Μια φορά\nOtra vez",
+            "lines": 2,
+            "words": 4,
+            "host": "lyrics.example",
+        }
+        code, _, body = self.call("POST", "/api/lyrics-url", payload, {"X-Kyma-Token": self.token})
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body), fetch.return_value)
+        fetch.assert_called_once_with(link)
+
     @patch(
         "studio.webapp.spotify.lookup",
         return_value={"artist": "Artist", "title": "Title", "duration": 12},

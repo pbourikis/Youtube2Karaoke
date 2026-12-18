@@ -1178,6 +1178,20 @@ body:has(dialog[open]) {
 #referenceDialog .segments {
   margin-bottom: 20px;
 }
+.link-tools {
+  display: flex;
+  gap: 10px;
+  margin: 9px 0 12px;
+}
+.link-tools .source {
+  flex: 1;
+  margin: 0;
+}
+#fetchLyrics {
+  font-size: 14px;
+  min-height: 46px;
+  padding: 0 17px;
+}
 #referenceDialog .tick {
   padding: 10px 0;
   margin: 0;
@@ -1232,6 +1246,7 @@ textarea:focus {
 #sourceCredit {
   margin: 9px 0 3px;
   color: var(--green);
+  overflow-wrap: anywhere;
 }
 #lookup {
   display: grid;
@@ -1403,6 +1418,19 @@ textarea:focus {
   }
 }
 @media (max-width: 600px) {
+  #referenceDialog .segments button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  #referenceDialog .segments svg {
+    display: none;
+  }
+  .link-tools {
+    flex-direction: column;
+  }
+  .link-tools .source {
+    flex: none;
+  }
   .lyric-link {
     font-size: 12px;
   }

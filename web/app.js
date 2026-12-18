@@ -741,6 +741,8 @@ function reportText(stats) {
   if (stats.shift)
     parts.push("Lyrics shifted " + (stats.shift > 0 ? "+" : "") + Number(stats.shift).toFixed(2) + "s");
   if (stats.total) parts.push("Match " + stats.matches + "/" + stats.total);
+  if (stats.repeats?.length)
+    parts.push("Repeats matched " + stats.repeats.map(([n, target]) => n + " of " + target).join(", "));
   if (stats.timed) parts.push("Timed " + stats.timed);
   if (stats.aligned) parts.push("Aligned to vocals " + stats.aligned);
   if (stats.estimated) parts.push("Estimated " + stats.estimated);
@@ -822,30 +824,45 @@ function setSelection(ref) {
     : ref.text
       ? ref.catalog_id
         ? "LRCLIB"
-        : ref.partial
-          ? "Passage"
-          : "Your lyrics"
+        : selectionVersion?.host
+          ? "From a link"
+          : ref.partial
+            ? "Passage"
+            : "Your lyrics"
       : "From vocals";
   $("refAction").textContent = ref.online || ref.text ? "Change" : "Add or search";
 }
-function toggleSearch(enabled) {
-  $("searchTab").setAttribute("aria-pressed", String(enabled));
-  $("pasteTab").setAttribute("aria-pressed", String(!enabled));
-  $("pastePanel").hidden = enabled;
-  $("searchPanel").hidden = !enabled;
+let referenceRequest = 0;
+function referenceTab(tab) {
+  ++referenceRequest;
+  for (const name of ["paste", "link", "search"]) {
+    $(name + "Tab").setAttribute("aria-pressed", String(name === tab));
+    $(name + "Panel").hidden = name !== tab;
+  }
+  $("fetchLyrics").disabled = $("searchBtn").disabled = false;
+  $("fetchLyrics").textContent = "Import lyrics";
+  $("searchBtn").textContent = "Search";
   $("manualSearch").hidden = $("autoSearch").checked;
   $("autoInfo").hidden = !$("autoSearch").checked;
-  $("useRef").hidden = enabled && !$("autoSearch").checked;
-  $("useRef").textContent = correcting ? "Match" : enabled ? "Enable" : "Use lyrics";
+  $("useRef").hidden = tab === "link" || (tab === "search" && !$("autoSearch").checked);
+  $("useRef").textContent = correcting ? "Match" : tab === "search" ? "Enable" : "Use lyrics";
   notice("", "refError");
+}
+function credit(version) {
+  if (!version) return "";
+  if (version.host) {
+    const parts = [version.host, version.lines + " lines", version.words + " words"];
+    if (version.repeat_marks) parts.push("Repeat marks will be checked against the vocals.");
+    return parts.join(" · ");
+  }
+  return version.artist + " · " + version.title + " · " + qualities[version.quality] + " · LRCLIB";
 }
 function setReferenceText(value, version = null) {
   selectedVersion = version;
   $("refText").value = value;
+  $("refText").scrollTop = 0;
   $("sourceCredit").hidden = !version;
-  $("sourceCredit").textContent = version
-    ? version.artist + " · " + version.title + " · " + qualities[version.quality] + " · LRCLIB"
-    : "";
+  $("sourceCredit").textContent = credit(version);
 }
 function openReference(isEditor) {
   correcting = isEditor;
@@ -856,6 +873,7 @@ function openReference(isEditor) {
   $("clearRef").hidden = correcting;
   $("candidates").replaceChildren();
   $("refFile").value = "";
+  $("lyricsUrl").value = "";
   const spotifySong = !isEditor && mode === "spotify" && track;
   const previous = isEditor && editorStats.catalog_title ? editorStats : null;
   $("artist").value = spotifySong ? track.artist : previous?.catalog_artist || "";
@@ -863,9 +881,9 @@ function openReference(isEditor) {
     ? previous?.catalog_title || $("editTitle").value
     : $("title").value || (mode === "local" ? $("file").files[0]?.name.replace(/\.[^.]*$/, "") : "");
   $("query").value = spotifySong ? track.title : name || "";
-  const version = !correcting && ref.catalog_id && selectionVersion;
+  const version = !correcting && ref.text && selectionVersion;
   setReferenceText(version ? version.text : ref.text || "", version || null);
-  toggleSearch(Boolean(ref.online));
+  referenceTab(ref.online ? "search" : "paste");
   $("referenceDialog").showModal();
 }
 let selectionVersion = null;
@@ -909,24 +927,82 @@ $("runRetry").onclick = () => {
   }
   previewLyrics(ref, retry);
 };
-$("pasteTab").onclick = () => toggleSearch(false);
-$("searchTab").onclick = () => toggleSearch(true);
-$("autoSearch").onchange = () => toggleSearch(true);
+$("pasteTab").onclick = () => referenceTab("paste");
+$("searchTab").onclick = () => referenceTab("search");
+$("autoSearch").onchange = () => referenceTab("search");
+$("linkTab").onclick = () => {
+  referenceTab("link");
+  $("lyricsUrl").focus();
+};
+$("lyricsUrl").oninput = () => {
+  ++referenceRequest;
+  $("fetchLyrics").disabled = false;
+  $("fetchLyrics").textContent = "Import lyrics";
+  notice("", "refError");
+};
+$("referenceDialog").onclose = () => {
+  ++referenceRequest;
+  $("lyricsUrl").value = "";
+};
+function isPageLink(value) {
+  return /^https?:\/\/\S+$/i.test(value.trim());
+}
+$("refText").onpaste = (event) => {
+  const field = $("refText");
+  const value = event.clipboardData?.getData("text/plain")?.trim();
+  if (!value || !isPageLink(value) || field.selectionEnd - field.selectionStart !== field.value.length)
+    return;
+  event.preventDefault();
+  $("linkTab").click();
+  $("lyricsUrl").value = value;
+};
+$("importPage").onsubmit = async (event) => {
+  event.preventDefault();
+  const url = $("lyricsUrl").value.trim();
+  if (!url) return notice("Paste a link to a lyrics page.", "refError");
+  const seq = ++referenceRequest;
+  $("fetchLyrics").disabled = true;
+  $("fetchLyrics").textContent = "Importing…";
+  notice("", "refError");
+  try {
+    const result = await request("/api/lyrics-url", { url });
+    if (seq !== referenceRequest || !$("referenceDialog").open || url !== $("lyricsUrl").value.trim()) return;
+    setReferenceText(result.text, { ...result, reference: result.text });
+    $("fragment").checked = false;
+    $("autoSearch").checked = false;
+    $("lyricsUrl").value = "";
+    referenceTab("paste");
+    $("refText").focus();
+    $("refText").setSelectionRange(0, 0);
+  } catch (error) {
+    if (seq === referenceRequest) notice(error.message, "refError");
+  } finally {
+    if (seq === referenceRequest) {
+      $("fetchLyrics").disabled = false;
+      $("fetchLyrics").textContent = "Import lyrics";
+    }
+  }
+};
 $("refFile").onchange = async () => {
   const file = $("refFile").files[0];
   if (!file) return;
   if (file.size > 500000) return notice("This file is too large for one song.", "refError");
+  const seq = ++referenceRequest;
   const text = await file.text();
+  if (seq !== referenceRequest) return;
   if (text.includes("\ufffd")) return notice("Save the file as UTF-8.", "refError");
   setReferenceText(text);
 };
 $("refText").oninput = () => {
-  if (selectedVersion && $("refText").value.trim() !== selectedVersion.text.trim()) {
-    $("sourceCredit").textContent = "Kyma will align your edited text to the vocals.";
-  }
+  if (!selectedVersion) return;
+  $("sourceCredit").textContent =
+    $("refText").value.trim() === selectedVersion.text.trim()
+      ? credit(selectedVersion)
+      : "Kyma will align your edited text to the vocals.";
 };
 $("lookup").onsubmit = async (event) => {
   event.preventDefault();
+  const seq = ++referenceRequest;
   $("searchBtn").disabled = true;
   $("searchBtn").textContent = "Searching…";
   $("candidates").replaceChildren();
@@ -936,6 +1012,7 @@ $("lookup").onsubmit = async (event) => {
       query: $("query").value.trim(),
       artist: $("artist").value.trim(),
     });
+    if (seq !== referenceRequest || !$("referenceDialog").open) return;
     if (!rows.length) {
       notice("No lyrics found. Try the title without the artist or paste your lyrics.", "refError");
       return;
@@ -959,15 +1036,17 @@ $("lookup").onsubmit = async (event) => {
       button.onclick = () => {
         setReferenceText(row.text, row);
         $("fragment").checked = false;
-        toggleSearch(false);
+        referenceTab("paste");
       };
       $("candidates").append(button);
     }
   } catch (error) {
-    notice(error.message, "refError");
+    if (seq === referenceRequest) notice(error.message, "refError");
   } finally {
-    $("searchBtn").disabled = false;
-    $("searchBtn").textContent = "Search";
+    if (seq === referenceRequest) {
+      $("searchBtn").disabled = false;
+      $("searchBtn").textContent = "Search";
+    }
   }
 };
 $("clearRef").onclick = () => {
@@ -979,6 +1058,11 @@ $("useRef").onclick = async () => {
   const online = !$("searchPanel").hidden && $("autoSearch").checked;
   const text = $("refText").value.trim();
   if (!online && !text) return notice("Add lyrics or choose a recording.", "refError");
+  if (!online && isPageLink(text)) {
+    $("linkTab").click();
+    $("lyricsUrl").value = text;
+    return;
+  }
   const chosen = selectedVersion && text === selectedVersion.text.trim() ? selectedVersion : null;
   const ref = online
     ? { online: true }

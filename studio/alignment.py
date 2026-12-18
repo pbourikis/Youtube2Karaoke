@@ -19,7 +19,7 @@ from rapidfuzz import fuzz, process
 
 from .common import UserError
 from .lyrics import Word
-from .reference import Cue, key, parse
+from .reference import MAX_WORDS, Cue, key, parse
 
 Refiner = Callable[[list[Cue], list[Word]], dict[int, tuple[float, float]]]
 
@@ -85,6 +85,67 @@ def match(cues: list[Cue], heard: list[Word], partial: bool = False) -> Match:
             "before and after the change or paste the entire song."
         )
     return Match(dict(sorted(pairs.items())), j if partial else 0, after)
+
+
+def _repeat_span(lines: list[tuple[str, ...]], first: int) -> int:
+    """Find the longest complete run of lines previously sung in this song."""
+    size = 1
+    for end in range(1, len(lines)):
+        if lines[end - 1] != lines[-1]:
+            continue
+        length = 1
+        while length < min(end, len(lines) - end, len(lines) - first, 12):
+            if lines[end - length - 1] != lines[-length - 1]:
+                break
+            length += 1
+        size = max(size, length)
+    return sum(map(len, lines[-size:]))
+
+
+def _repeat_count(block: list[Cue], heard: list[Word], limit: int) -> int:
+    """Require new anchors for each copy, even when the page asks for more."""
+    size = len(block)
+    needed = min(size, max(2, math.ceil(0.35 * size)))
+    if len(heard) < needed * 2 or limit < 2:
+        return 1
+    previous = len(match(block, heard).pairs)
+    for count in range(2, limit + 1):
+        if size * count * len(heard) > 20_000_000:
+            return count - 1
+        pairs = match(block * count, heard).pairs
+        hits = Counter(i // size for i in pairs)
+        if len(pairs) - previous < needed or any(hits[i] < needed for i in range(count)):
+            return count - 1
+        previous = len(pairs)
+    return limit
+
+
+def _expand_repeats(cues: list[Cue], heard: list[Word], anchors: dict[int, int], duration: float):
+    # Keep the preview verbatim. Use the transcript between neighbouring lyrics
+    # to tell a repeated chorus from an instrumental outro or a shorter release.
+    lines = []
+    result, counts = [], []
+    available = min(MAX_WORDS, int(duration * 30), 20_000_000 // max(len(heard), 1)) - len(cues)
+    start = first = 0
+    for end, cue in enumerate(cues, 1):
+        if not cue.break_after:
+            continue
+        result.extend(cues[start:end])
+        lines.append(tuple(key(c.text) for c in cues[start:end]))
+        start = end
+        if cue.repeat == 1:
+            continue
+        size = _repeat_span(lines, first)
+        block = cues[end - size : end]
+        lo = next((anchors[i] + 1 for i in range(end - size - 1, -1, -1) if i in anchors), 0)
+        hi = next((anchors[i] for i in range(end, len(cues)) if i in anchors), len(heard))
+        limit = min(cue.repeat, 1 + available // size)
+        count = _repeat_count(block, heard[lo:hi], limit)
+        counts.append([count, cue.repeat])
+        result.extend(block * (count - 1))
+        available -= size * (count - 1)
+        first = len(lines)
+    return result, counts
 
 
 class VocalClock:
@@ -188,7 +249,9 @@ def _fit(
             end = min(next_start, pos + max(0.80, 0.64 * _syllables(cue.text)))
             if i + 1 == n:
                 end = min(end, max(clock.right, pos + minimum))
-        end = max(pos + minimum, min(end, next_start))
+        # The two ways of adding the minimum gap can straddle a half millisecond.
+        # Clamp to the actual next position before rounding for the editor.
+        end = min(next_start, max(pos + minimum, end))
         result.append(
             Word(cue.text, round(float(pos), 3), round(float(end), 3), cue.break_after, kinds[i])
         )
@@ -209,6 +272,12 @@ def sync(
     if partial and not heard:
         raise UserError("Paste the full lyrics when no words were recognized.")
     matches = match(cues, heard, partial)
+    repeats = []
+    if not partial and any(c.repeat > 1 for c in cues) and all(c.start is None for c in cues):
+        expanded, repeats = _expand_repeats(cues, heard, matches.pairs, duration)
+        if len(expanded) > len(cues):
+            cues = expanded
+            matches = match(cues, heard)
     shift = estimate_shift(
         cues, heard, matches.pairs, -trimmed_start if any(c.start is not None for c in cues) else 0
     )
@@ -296,6 +365,8 @@ def sync(
 
     stats = dict(Counter(kinds))
     stats.update(total=n, shift=shift, matches=len(matches.pairs), partial=partial)
+    if repeats:
+        stats["repeats"] = repeats
     if partial:
         initial = heard[: matches.first] + initial + heard[matches.after :]
     return initial, stats

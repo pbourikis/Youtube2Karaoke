@@ -63,6 +63,47 @@ class AlignmentTests(unittest.TestCase):
         with self.assertRaises(UserError):
             sync("unrelated fragment", raw, 9, partial=True)
 
+    def test_chorus_repeat_mark_is_checked_against_the_performance(self):
+        chorus = "sail away\ninto the sun"
+        opening = chorus + "\nfind our way\n"
+        text = opening + chorus + " (χ4)"
+        sung = opening + "\n".join([chorus] * 3)
+        raw = speech(sung)
+        words, stats = sync(text, raw, 35)
+        self.assertEqual(stats["repeats"], [[3, 4]])
+        self.assertEqual([w.text for w in words], sung.split())
+        self.assertEqual([w.start for w in words], [w.start for w in raw])
+        self.assertEqual(sum(w.break_after for w in words), len(sung.splitlines()))
+
+    def test_repeat_mark_never_adds_unsupported_lyrics(self):
+        for mark in ("(x3)", "(Χ3)", "[3x]", "\n(× 3)"):
+            for count in (1, 2, 3):
+                with self.subTest(mark=mark, count=count):
+                    text = "Start\nUna vez " + mark + "\nFinal"
+                    raw = speech("Start " + "Una vez " * count + "Final")
+                    words, stats = sync(text, raw, 12)
+                    self.assertEqual(stats["repeats"], [[count, 3]])
+                    self.assertEqual([w.text for w in words], [w.text for w in raw])
+        words, _ = sync("Stay with me (x3)", [], 8)
+        self.assertEqual([w.text for w in words], ["Stay", "with", "me"])
+        self.assertEqual(plain(parse("Test X3 today\nHome (again)")), "Test X3 today\nHome (again)")
+
+    def test_timed_lyrics_and_passages_do_not_grow_from_a_mark(self):
+        raw = speech("We go We go")
+        words, stats = sync("[00:00.50]We go (x2)", raw, 6)
+        self.assertEqual([w.text for w in words], ["We", "go"])
+        self.assertNotIn("repeats", stats)
+        words, stats = sync("We go (x2)", raw, 6, partial=True)
+        self.assertNotIn("repeats", stats)
+        self.assertEqual(len(words), len(raw))
+
+    def test_multiple_markers_do_not_use_the_next_verses_as_evidence(self):
+        text = "Moon light (x3)\nOne more day\nMoon light (x2)\nEnd"
+        raw = speech("Moon light One more day Moon light Moon light End")
+        words, stats = sync(text, raw, 14)
+        self.assertEqual(stats["repeats"], [[1, 3], [2, 2]])
+        self.assertEqual([w.text for w in words], [w.text for w in raw])
+
     def test_force_callback_fills_missing_word(self):
         raw = speech("I hear music")
         result, info = sync("I hear the music", raw, 5, refine=lambda _c, _i: {2: (2.02, 2.38)})
@@ -155,6 +196,12 @@ class AlignmentTests(unittest.TestCase):
         self.assertGreater(len(lines), 1)
         self.assertEqual([w for group in lines for w in group], line)
         self.assertTrue(all(width(" ".join(w.text for w in group)) < 1600 for group in lines))
+
+    def test_dense_words_share_the_same_rounded_boundary(self):
+        heard = [Word("one", 0.2, 0.4), Word("two", 4.02, 4.04), Word("three", 4.05, 4.4)]
+        words, _ = sync("one two three", heard, 5)
+        self.assertEqual(words[1].end, words[2].start)
+        self.assertEqual(read_words([asdict(w) for w in words], 5), words)
 
     def test_fuzz_no_dropped_or_overlapping_words(self):
         rng = random.Random(913)

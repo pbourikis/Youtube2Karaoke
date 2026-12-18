@@ -433,9 +433,10 @@
         </p>
         <h3>Add or search for lyrics</h3>
         <p>
-          Paste text, import a TXT or LRC file or pick a recording from LRCLIB. Include every chorus in order.
-          To correct one passage, include a few correct words on either side and select “Replace this passage
-          only”.
+          Paste text, open a TXT or LRC file, or pick a recording from LRCLIB. For a public lyrics page,
+          choose Lyrics URL, paste the link and select Import lyrics. Check the words and every repeated
+          chorus. To correct one passage, include a few correct words on either side and select “Replace this
+          passage only”.
         </p>
         <h3>3. Select Create karaoke</h3>
         <p>
@@ -566,6 +567,9 @@
         <button id="pasteTab" aria-pressed="true">
           <svg><use href="#edit" /></svg>Text
         </button>
+        <button id="linkTab" aria-pressed="false">
+          <svg><use href="#link" /></svg>Lyrics URL
+        </button>
         <button id="searchTab" aria-pressed="false">
           <svg><use href="#globe" /></svg>Search online
         </button>
@@ -588,6 +592,35 @@
         <p class="hint">
           Kyma matches your text to the vocals and estimates missing times. For a short correction, include a
           few correct words at the beginning and end.
+        </p>
+      </div>
+      <div id="linkPanel" hidden>
+        <form id="importPage">
+          <label for="lyricsUrl">Link to a lyrics page</label>
+          <div class="link-tools">
+            <div class="source">
+              <svg><use href="#link" /></svg>
+              <input
+                id="lyricsUrl"
+                type="text"
+                inputmode="url"
+                placeholder="https://…"
+                autocomplete="off"
+                spellcheck="false"
+                maxlength="4096"
+                required
+              />
+            </div>
+            <button id="fetchLyrics" class="primary" type="submit">Import lyrics</button>
+          </div>
+        </form>
+        <p class="hint">
+          Use a public HTTPS page or a direct TXT or LRC link. Review the imported text before matching it to
+          the singer. For pages that need sign-in or JavaScript, paste the lyrics under Text.
+        </p>
+        <p class="privacy">
+          Kyma requests the page without your browser cookies. Your audio stays on your computer. Only import
+          lyrics you have permission to use.
         </p>
       </div>
       <div id="searchPanel" hidden>

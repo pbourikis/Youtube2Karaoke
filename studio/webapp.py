@@ -19,6 +19,7 @@ from . import spotify
 from .catalog import search
 from .common import ASSETS, MODELS, ROOT, Options, UserError
 from .engine import GUIDE, LRC, PROJECT, TRACK, VIDEO, create, revise
+from .lyric_url import import_url
 from .lyrics import read_json
 from .media import convert, youtube_url
 from .models import cached
@@ -371,6 +372,8 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 elif self.path == "/api/search":
                     return self.respond(search(data["query"], data.get("artist", "")))
+                elif self.path == "/api/lyrics-url":
+                    return self.respond(import_url(data["url"]))
                 elif self.path == "/api/align":
                     folder = s.project(data["id"])
                     ref = Reference(**data["reference"])

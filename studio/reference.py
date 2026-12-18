@@ -16,6 +16,7 @@ LINE = re.compile(r"\[" + MINUTES + r"\]")
 TIMED_WORD = re.compile(r"<" + MINUTES + r">")
 OFFSET = re.compile(r"^\[offset:\s*([+-]?\d+)\]", re.IGNORECASE | re.MULTILINE)
 HEADINGS = re.compile(r"^\s*\[[^][]+\]\s*$")
+REPEAT = re.compile(r"[\[(]\s*(?:[xχ×]\s*([2-9])|([2-9])\s*[xχ×])\s*[\])]$", re.IGNORECASE)
 SECTIONS = re.compile(
     r"^\[(?:verse|chorus|pre[- ]?chorus|post[- ]?chorus|outro|intro|bridge|refrain|hook|"
     r"κουπλέ|ρεφρέν|estribillo|verso|coro|instrumental)(?:\s+[^]]*|:[^]]*)?\]\s*",
@@ -30,6 +31,7 @@ class Cue:
     start: float | None = None
     end: float | None = None
     precision: str = "plain"  # word, line or plain
+    repeat: int = 1
 
 
 def key(text: str) -> str:
@@ -92,6 +94,13 @@ def parse(text: str) -> list[Cue]:
     count = 0
     for raw in text.splitlines():
         raw = raw.strip()
+        repeat = 1
+        if marker := REPEAT.search(raw):
+            repeat = int(marker[1] or marker[2])
+            raw = raw[: marker.start()].strip()
+            if not raw and lines:
+                last_line = lines[-1][1]
+                last_line[-1] = replace(last_line[-1], repeat=repeat)
         if not raw or HEADINGS.fullmatch(raw):
             continue
         stamps = []
@@ -106,6 +115,8 @@ def parse(text: str) -> list[Cue]:
             delta = line_start - stamps[0] if stamps else 0
             cues = _parse_line(raw, t, offset + delta)
             if cues:
+                if repeat > 1:
+                    cues[-1] = replace(cues[-1], repeat=repeat)
                 count += len(cues)
                 if count > MAX_WORDS:
                     raise UserError(f"Use up to {MAX_WORDS} words per song.")

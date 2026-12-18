@@ -2,7 +2,7 @@
 
 Turn a recording into a karaoke MP4. Kyma lowers the lead vocal, highlights each word as it is sung and shows the next line underneath. It recognizes **Greek, Spanish and English** on your computer. You can paste your own lyrics, look them up or fix individual words by ear.
 
-**[Download Kyma.exe for Windows x64](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.0.1/Windows/Kyma.exe)** · [All releases and checksums](https://github.com/pbourikis/Youtube2Karaoke/releases/latest) · [Watch the 24-second demo](https://github.com/pbourikis/Youtube2Karaoke/raw/main/web/sample.mp4) · [Run from source](#run-from-source)
+**[Download Kyma.exe for Windows x64](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.1.0/Windows/Kyma.exe)** · [All releases and checksums](https://github.com/pbourikis/Youtube2Karaoke/releases/latest) · [Watch the 24-second demo](https://github.com/pbourikis/Youtube2Karaoke/raw/main/web/sample.mp4) · [Run from source](#run-from-source)
 
 ## Start on Windows
 
@@ -13,7 +13,7 @@ Turn a recording into a karaoke MP4. Kyma lowers the lead vocal, highlights each
 
 The first real song downloads the models you need. The default combination is about **553 MB**. Allow several GB of free space for tools, models, temporary audio and videos. Later runs reuse the downloads. You can process local files offline once the required models are ready.
 
-> **Download safety** · The Windows executable is unsigned. Windows may show an unknown publisher warning. Use the download link at the top of the [release page](https://github.com/pbourikis/Youtube2Karaoke/releases/latest). You can compare the output of `Get-FileHash .\Kyma.exe -Algorithm SHA256` in PowerShell with [SHA256SUMS.txt](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.0.1/Windows/SHA256SUMS.txt). If they differ, discard the download.
+> **Download safety** · The Windows executable is unsigned. Windows may show an unknown publisher warning. Use the download link at the top of the [release page](https://github.com/pbourikis/Youtube2Karaoke/releases/latest). You can compare the output of `Get-FileHash .\Kyma.exe -Algorithm SHA256` in PowerShell with [SHA256SUMS.txt](https://raw.githubusercontent.com/pbourikis/Youtube2Karaoke/v1.1.0/Windows/SHA256SUMS.txt). If they differ, discard the download.
 
 ![Kyma studio with a song link, language, lyric and vocal controls, trim settings and a word highlighted in the video preview](docs/studio.png)
 
@@ -49,6 +49,26 @@ Kyma checks the original stereo mix before removing vocals. It preserves pauses 
 ## Get the lyrics right
 
 **For rapid vocals or a strong accent**, choose the language explicitly, paste the full text in performance order and try **Large v3 Turbo**. Include each repeated chorus. A larger model can help, but unusual names, layered vocals and ad-libs still need a listen.
+
+### Already have a link to the lyrics?
+
+1. Choose your recording as usual. Leave the YouTube or Spotify link in the source box.
+2. Choose **Add or search → Lyrics URL**. Paste the address of a public lyrics page and click **Import lyrics**. Pasting a link into the empty **Text** box also opens this tab.
+3. Check the preview. Fix any missing lines, extra credits or repeated choruses. Select **Use lyrics → Create karaoke** to time the words against the singer.
+4. For a saved video, open **My projects → Edit lyrics → Add or search → Lyrics URL**. Import the page, choose **Match**, listen to the result and select **Export MP4 again**. Kyma reuses the saved audio.
+
+<details>
+<summary>Show the Lyrics URL tab</summary>
+
+![The Lyrics URL tab with the page address field and Import lyrics button](docs/lyrics-url.png)
+
+</details>
+
+Kyma reads public HTTPS pages with lyrics in the HTML, including supported layouts on letras.top, and direct TXT or LRC links. The page must be accessible without signing in or running JavaScript. If Kyma can’t find the lyrics, paste the text under **Text**. Check that you have permission to use the words.
+
+**Does the page say `(x2)` or `(χ4)`?** Leave the mark at the end of the line. When matching a complete plain-text song, Kyma checks for an earlier copy of the chorus. If it cannot identify a longer section, it checks the last line. It adds only repeats supported by the transcript. **Repeats matched 3 of 4** means three passes were found in the recording. To set an exact count yourself, remove the mark and paste the section as many times as it is sung.
+
+### Other ways to add and adjust lyrics
 
 - **Paste or import.** In **Add or search → Text**, paste the full text with one lyric line per row or choose **Open TXT or LRC**. Use UTF-8. Plain text works without timestamps. Kyma matches the words it heard, checks missing words against the vocal track and marks uncertain timing estimates.
 - **Look up lyrics.** In **Add or search → Search online**, enter the title and artist. Pick the closest recording from [LRCLIB](https://lrclib.net/). If a title in Greek has no results, try the exact spelling used in the official release, including any Latin lettering.
@@ -95,6 +115,8 @@ Audio processing, transcription, alignment and video rendering run on your compu
 
 Lyrics searches are optional. LRCLIB receives the song title and, when available, artist. For a new local file, automatic search can read these two tags or use the filename without its extension. Set a video title before enabling automatic search if the file has a sensitive name or tags. Your audio, transcript and other file tags stay local.
 
+**Lyrics URL** requests the page you choose and can follow up to three public HTTPS redirects. Use a public link without private access tokens. Kyma does not use your browser cookies, run page scripts or send your recording to the site. The project saves the words and their timing. It does not store the page URL.
+
 Use music **and lyrics** you own or have permission to download, adapt and use in video. For Creative Commons material, check that the license allows your intended use and follow its attribution and sharing conditions. A paid streaming subscription alone does not grant recording or video synchronization rights. Follow the [Spotify terms](https://www.spotify.com/legal/end-user-agreement/), [Spotify developer policy](https://developer.spotify.com/policy) and [YouTube terms](https://www.youtube.com/t/terms). You are responsible for your inputs and how you use or share the results. The project authors do not grant rights to third-party material or accept responsibility for misuse.
 
 ## Troubleshooting
@@ -128,9 +150,11 @@ Substitute `py start.py` on Windows or `.\Kyma.exe` with the portable release. P
 ```sh
 python3 start.py --demo
 python3 start.py "my song.flac" --lang el --model large-v3-turbo --lyrics lyrics.txt --smart-trim
+python3 start.py "my song.mp3" --lang el --lyrics-url "https://lyrics.example/song"
 python3 start.py "https://www.youtube.com/watch?v=VIDEO_ID" --lang es --online --trim-silence
 python3 start.py "https://open.spotify.com/track/TRACK_ID" --audio "my recording.wav" --lang en
 python3 start.py --project "Videos/My song" --lyrics fix.txt --partial
+python3 start.py --project "Videos/My song" --lyrics-url "https://lyrics.example/song"
 python3 start.py --project "Videos/My song" --relisten --lang el --model large-v3 --lyrics lyrics.txt
 python3 start.py --project "Videos/My song" --offset 0.2 --theme ocean
 python3 start.py --help
